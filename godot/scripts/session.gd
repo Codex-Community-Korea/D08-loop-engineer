@@ -2,6 +2,11 @@ extends Node
 
 const RankNames := preload("res://scripts/rank_sample_names.gd")
 const Catalog := preload("res://scripts/collection_catalog.gd")
+const SchoolPaths := preload("res://scripts/school_paths.gd")
+const CAREER_NAMES := {"jiyun":"대학 진학","owner":"회사 취업","founder":"창업 준비"}
+const CONTRACT_COST := 30000
+const CONTRACT_REVENUE := 80000
+const CONTRACT_NETWORK := 4
 const SAVE_PATH := "user://tarot_letter_day.json"
 const SLOT_PREFS := "user://tarot_save_slots.cfg"
 const SAVE_SLOTS := 10
@@ -214,7 +219,7 @@ var catalog_counts: Dictionary = {}
 var catalog_marks: Dictionary = {}
 var catalog_cards: Dictionary = {}
 var catalog_places: Dictionary = {}
-var display_relic := -1
+var equipped_relics: Dictionary = {}
 var crisis_habit := ""
 
 func _ready() -> void:
@@ -416,6 +421,8 @@ func life_chapters() -> Array[Dictionary]:
 			chapters.append({"age":at_age,"title":str(STORY_CAPTIONS.get(at_age,"신탁에서 본 기회")),"detail":str(entry.detail)})
 		elif entry.get("chapter","") == "mentor":
 			chapters.append({"age":at_age,"title":"도서관 멘토링","detail":"후배들과 진로 경험을 나눴다"})
+		elif entry.get("chapter","") in ["grade_choice","high_school","first_contract"]:
+			chapters.append({"age":at_age,"title":str(entry.title),"detail":str(entry.detail)})
 		elif entry.get("choice","") == "relocation":
 			chapters.append({"age":at_age,"title":"이주 제안","detail":str(entry.after)})
 	if not childhood_support.is_empty():
@@ -426,7 +433,7 @@ func life_chapters() -> Array[Dictionary]:
 		var action := "부모님과 장보기 목록을 썼다" if crisis_habit == "budget" else "동네 도서관에서 책을 빌렸다"
 		chapters.append({"age":8,"title":"외환위기 이후","detail":action})
 	if not route.is_empty():
-		chapters.append({"age":19,"title":"첫 진로","detail":"대학 진학을 준비했다" if route == "jiyun" else "회사 취업을 준비했다"})
+		chapters.append({"age":19,"title":"첫 진로","detail":str(CAREER_NAMES[route])})
 	if age == 21 and door_seen:
 		chapters.append({"age":21,"title":"가족이 이사하는 날","detail":str(door_outcome().place)})
 	chapters.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.age) < int(b.age))
@@ -613,6 +620,49 @@ func do_annual(action: String) -> bool:
 
 func _adjust_stress(amount: int) -> void:
 	stress = clampi(stress + amount,0,MAX_STRESS)
+
+func school_choice_for(year: int) -> Dictionary:
+	for index in range(history.size()-1,-1,-1):
+		var row: Dictionary = history[index]
+		if int(row.get("age",-1)) == year and row.get("chapter","") in ["grade_choice","high_school"]:
+			return row
+	return {}
+
+func high_school_path() -> String:
+	return str(school_choice_for(15).get("school",""))
+
+func can_choose_grade() -> bool:
+	return age in range(7,19) and place in ["school","room"] and can_spend_activity_energy(7,1) and school_choice_for(age).is_empty()
+
+func choose_high_school(path: String) -> bool:
+	if age != 15 or not SchoolPaths.HIGH_SCHOOLS.has(path) or not can_choose_grade():
+		return false
+	energy -= 1
+	history.append({"age":age,"chapter":"high_school","title":"고등학교 진학",
+		"detail":SchoolPaths.HIGH_SCHOOLS[path][0],"school":path})
+	save_state()
+	return true
+
+func choose_grade_activity(index: int) -> bool:
+	var choices: Array = SchoolPaths.GRADES.get(age,[])
+	if not can_choose_grade() or index < 0 or index >= choices.size():
+		return false
+	var option: Array = choices[index]
+	energy -= 1
+	match option[1]:
+		"study": annual_counts["study"] = int(annual_counts.get("study",0)) + 1
+		"train":
+			training_total += 1
+			if capacity < MAX_ENERGY:
+				training_progress += 1
+		"friend":
+			network_points += 2
+			annual_counts["friend"] = int(annual_counts.get("friend",0)) + 1
+		"style": presentation += 1
+	history.append({"age":age,"chapter":"grade_choice","title":SchoolPaths.grade_name(age),
+		"detail":"%s · %s" % [option[0],SchoolPaths.EFFECT_LABELS[option[1]]]})
+	save_state()
+	return true
 
 func gross_work_pay() -> int:
 	var study_experience := maxi(0,int(annual_counts.get("study",0))-2)
@@ -837,8 +887,11 @@ func run_for_office() -> bool:
 	save_state()
 	return true
 
+func business_start_age() -> int:
+	return 25 if route == "founder" and has_first_contract() else 30
+
 func can_expand_business() -> bool:
-	if age < 30 or place != "school" or life_ended or resolved or energy < 2 or business_level >= BUSINESS_LEVELS.size()-1:
+	if age < business_start_age() or place != "school" or life_ended or resolved or energy < 2 or business_level >= BUSINESS_LEVELS.size()-1:
 		return false
 	return int(annual_counts.get("work",0)) >= 10 and cash >= int(BUSINESS_COST[business_level]) and profitable_years >= int(BUSINESS_WINS[business_level]) and "business" not in annual_done
 
@@ -977,7 +1030,10 @@ func choose_crisis_memory(habit: String) -> bool:
 
 func preparation_cost(action: String) -> int:
 	var prepared_from_oracle := fate_ready("growth")
-	return 1 if prepared_from_oracle or (action == "order" and crisis_habit == "library") else 2
+	var school := high_school_path()
+	var school_practice := school == "general" and action == "repair"
+	var school_research := school == "science" and action == "order"
+	return 1 if prepared_from_oracle or school_practice or school_research or (action == "order" and crisis_habit == "library") else 2
 
 func university_eligible() -> bool:
 	return shared_order or fate_ready("bonds")
@@ -1002,14 +1058,55 @@ func prepare(action: String) -> bool:
 	save_state()
 	return true
 
-func finish_preparation() -> bool:
-	if age != 20 or place != "room" or resolved or energy < 2 or route == "" or (route == "jiyun" and not university_eligible()):
+func career_action_cost() -> int:
+	return 1 if route == "jiyun" and high_school_path() == "autonomous" else 2
+
+func has_first_contract() -> bool:
+	for row in history:
+		if row.get("chapter","") == "first_contract":
+			return true
+	return false
+
+func contract_status() -> String:
+	if network_points < CONTRACT_NETWORK:
+		return "인연 %d 필요 · 현재 %d" % [CONTRACT_NETWORK,network_points]
+	if cash < CONTRACT_COST:
+		return "재료비 %s 필요" % format_won(CONTRACT_COST)
+	if not can_spend_activity_energy(20,2):
+		return "행동력 2점 필요"
+	return ""
+
+func _fulfill_contract() -> void:
+	_record_money("소규모 주문 재료비",-CONTRACT_COST)
+	_record_money("소개받은 주문 대금",CONTRACT_REVENUE,CONTRACT_REVENUE)
+	annual_counts["work"] = int(annual_counts.get("work",0)) + 1
+	career_result = "소개받은 주문을 마쳤다. 재료비를 빼고 %s을 남겼다." % format_won(CONTRACT_REVENUE-CONTRACT_COST)
+
+func take_small_contract() -> bool:
+	if route != "founder" or age < 22 or place != "school" or business_level > 0 or "business" in annual_done or not contract_status().is_empty():
 		return false
 	energy -= 2
+	annual_done.append("business")
+	_fulfill_contract()
+	if not has_first_contract():
+		history.append({"age":age,"chapter":"first_contract","title":"첫 주문","detail":career_result})
+	save_state()
+	return true
+
+func finish_preparation() -> bool:
+	var cost := career_action_cost()
+	if age != 20 or place != "room" or resolved or energy < cost or route == "" or (route == "jiyun" and not university_eligible()):
+		return false
+	if route == "founder" and not contract_status().is_empty():
+		return false
+	energy -= cost
 	if route == "owner":
 		deposit += 40
 	elif route == "jiyun":
 		workshop_ready = true
+	elif route == "founder":
+		_fulfill_contract()
+		history.append({"age":age,"chapter":"first_contract","title":"첫 주문","detail":career_result})
 	return reveal()
 
 func door_outcome() -> Dictionary:
@@ -1025,6 +1122,9 @@ func door_outcome() -> Dictionary:
 	if route == "jiyun" and workshop_ready:
 		return {"place":"대학교 기숙사", "companion":"지윤",
 			"text":"수업을 함께 준비했던 지윤이 이사를 도왔다. 기숙사에 노트와 옷가지를 풀고 다음 주 예정표를 붙였다."}
+	if route == "founder":
+		return {"place":"부모님이 이사한 집","companion":"부모님",
+			"text":"가족과 새집에 짐을 풀었다. 집에서 작은 주문을 맡으며 작업실을 마련할 돈을 모으기로 했다."}
 	return {"place":"부모님이 이사한 집", "companion":"부모님",
 		"text":"부모님과 새집에 짐을 풀었다. 시간을 들여 다음 학기나 채용 일정을 다시 찾아보기로 했다."}
 
@@ -1134,14 +1234,14 @@ func relocation_outcome() -> Dictionary:
 	return {}
 
 func choose_career(recipient: String) -> bool:
-	if place != "room" or age != 19 or resolved or route != "" or recipient not in ["jiyun","owner"]:
+	if place != "room" or age != 19 or resolved or route != "" or not CAREER_NAMES.has(recipient):
 		return false
 	route = recipient
 	save_state()
 	return true
 
 func can_equip() -> bool:
-	return age == 17 and energy == capacity and not resolved and choice == "" and not trained
+	return not life_ended
 
 func toggle_coat() -> bool:
 	if not coat_unlocked or not can_equip():
@@ -1409,13 +1509,17 @@ func _track_collection() -> void:
 		int(catalog_counts.get("owner_home",0)),int(catalog_counts.get("jiyun_home",0))
 	)
 
-func select_display_relic(id: int) -> bool:
-	if id < 0 or id >= Catalog.GROUPS.size()*5:
+func toggle_relic(id: int) -> bool:
+	if not can_equip() or id < 0 or id >= Catalog.GROUPS.size()*5:
 		return false
 	var entry := Catalog.item(id)
 	if int(catalog_counts.get(entry.metric,0)) < int(entry.target):
 		return false
-	display_relic = -1 if display_relic == id else id
+	var slot := Catalog.gear_slot(id)
+	if int(equipped_relics.get(slot,-1)) == id:
+		equipped_relics.erase(slot)
+	else:
+		equipped_relics[slot] = id
 	save_state()
 	return true
 
@@ -1457,7 +1561,7 @@ func switch_slot(slot: int) -> bool:
 		catalog_counts.clear()
 		catalog_cards.clear()
 		catalog_places.clear()
-		display_relic = -1
+		equipped_relics.clear()
 		inventory.from_json(_empty_inventory)
 		new_life()
 	else:
@@ -1473,7 +1577,7 @@ func save_state() -> bool:
 	_track_collection()
 	var data := _snapshot()
 	data["catalog"] = {"counts":catalog_counts,"marks":catalog_marks,"cards":catalog_cards,
-		"places":catalog_places,"display":display_relic}
+		"places":catalog_places,"equipment":equipped_relics}
 	if _test_mode:
 		_test_saves[active_slot] = data.duplicate(true)
 		return true
@@ -1508,7 +1612,18 @@ func _load_state(value: Dictionary) -> void:
 		if card not in ARCANA:
 			catalog_cards.erase(card)
 	catalog_places = catalog.get("places",{})
-	display_relic = int(catalog.get("display",-1))
+	equipped_relics.clear()
+	var saved_equipment: Dictionary = catalog.get("equipment",{})
+	var old_display := int(catalog.get("display",-1))
+	if not catalog.has("equipment") and old_display >= 0 and old_display < Catalog.GROUPS.size()*5:
+		saved_equipment[Catalog.gear_slot(old_display)] = old_display
+	for slot in Catalog.GEAR_SLOTS:
+		var id := int(saved_equipment.get(slot,-1))
+		if id < 0 or id >= Catalog.GROUPS.size()*5 or Catalog.gear_slot(id) != slot:
+			continue
+		var entry := Catalog.item(id)
+		if int(catalog_counts.get(entry.metric,0)) >= int(entry.target):
+			equipped_relics[slot] = id
 	_restore_state(value)
 	_track_collection()
 
@@ -1585,7 +1700,7 @@ func _restore_state(data: Dictionary) -> void:
 		energy = mini(energy + 1,capacity)
 	success = bool(data.get("success",false)) and resolved
 	route = str(data.get("route",""))
-	if route not in ["","jiyun","owner"]:
+	if not CAREER_NAMES.has(route):
 		route = ""
 	swapped = bool(data.get("swapped",false))
 	coat_unlocked = bool(data.get("coat_unlocked",resolved and not success))
@@ -1625,7 +1740,7 @@ func _restore_state(data: Dictionary) -> void:
 	if history.is_empty() and resolved:
 		history.append({"age":age,"choice":choice,"success":success})
 	for recipient: Variant in data.get("endings",[]):
-		if recipient in ["jiyun","owner"] and not endings.has(str(recipient)):
+		if CAREER_NAMES.has(recipient) and not endings.has(str(recipient)):
 			endings.append(str(recipient))
 	var inventory_data := str(data.get("inventory",""))
 	inventory.from_json(_empty_inventory if inventory_data.is_empty() else inventory_data)

@@ -65,7 +65,7 @@ func _run() -> void:
 		deck_regions[art.region] = true
 	screen._select_location("gear")
 	assert(find_button("업적") != null)
-	assert(not state.select_display_relic(0))
+	assert(not state.toggle_relic(0))
 	screen._select_location("school")
 	var childhood_paths: Array[String] = []
 	var age_atlas := Image.create_empty(512, 768, false, Image.FORMAT_RGBA8)
@@ -93,7 +93,7 @@ func _run() -> void:
 	assert(first.age==0 and first.cards.size()==3 and not first.note.is_empty())
 	assert(first.dorm_support == state.opening_card_support() and first.dorm_support >= 50000)
 	assert(tap("2세 · 돌봄 선택") and not state.is_oracle_age())
-	assert(state.select_display_relic(0) and state.display_relic == 0)
+	assert(state.toggle_relic(0) and state.equipped_relics.accessory == 0)
 	assert(screen._footer_content.get_child_count() == 1)
 	assert(screen._footer_content.get_child(0).text == "3세로 가기")
 	var first_life: String = state.life_id
@@ -101,7 +101,7 @@ func _run() -> void:
 	assert(find_button("1번 생애 · 2세 · 플레이 중") != null)
 	assert(tap("2번 생애 · 새 생애"))
 	assert(state.active_slot == 1 and state.age == 0 and state.life_id != first_life)
-	assert(state.catalog_counts.get("reading",0) == 0 and state.display_relic == -1)
+	assert(state.catalog_counts.get("reading",0) == 0 and state.equipped_relics.is_empty())
 	assert(tap("인연운"))
 	_pick_three()
 	assert(tap("이번 신탁 읽기"))
@@ -112,7 +112,7 @@ func _run() -> void:
 	assert(tap("설정"))
 	assert(tap("1번 생애 · 2세 이어하기"))
 	assert(state.active_slot == 0 and state.age == 2 and state.life_id == first_life)
-	assert(state.catalog_counts.reading == 1 and state.display_relic == 0)
+	assert(state.catalog_counts.reading == 1 and state.equipped_relics.accessory == 0)
 	assert(state.slot_summary(1).age == 2)
 	assert(find_button("본인 사진 사용하기") == null)
 	for age in range(2,11):
@@ -227,7 +227,7 @@ func _run() -> void:
 	state._restore_hand([22,7,23])
 	assert(state.hand[1] == 7 and state.hand.min() >= 0 and state.hand.max() < 22)
 	assert(state.hand[0] != state.hand[2])
-	assert(state.catalog_counts.exhibit == 1 and state.display_relic == 0)
+	assert(state.catalog_counts.exhibit == 1 and state.equipped_relics.accessory == 0)
 	assert(state.ranking("age")[0].slot == 2)
 	assert(tap("랭킹"))
 	assert(screen.rank_dialog.visible)

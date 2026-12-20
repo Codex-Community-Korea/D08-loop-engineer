@@ -34,6 +34,7 @@ const ADULT := preload("res://assets/age-20.webp")
 const COAT := preload("res://assets/coat.webp")
 const StoryStage := preload("res://scripts/story_stage.gd")
 const Catalog := preload("res://scripts/collection_catalog.gd")
+const SchoolPaths := preload("res://scripts/school_paths.gd")
 const OracleCard := preload("res://scripts/oracle_card.gd")
 const LifeDialogue := preload("res://scripts/life_dialogue.gd")
 const TarotFan := preload("res://scripts/tarot_fan.gd")
@@ -435,8 +436,48 @@ func _render() -> void:
 			_: _room(content)
 		section.add_child(_day_record())
 
-	if DayState.place == "school" and DayState.age >= 30 and not DayState.life_ended:
+	if DayState.place in ["school","room"] and DayState.age in range(7,19) and _plan == "":
+		_school_year(content)
+	if DayState.place == "school" and not DayState.life_ended and (
+		DayState.age >= DayState.business_start_age() or (DayState.route == "founder" and DayState.age >= 22)
+	):
 		_business_goals(content)
+
+func _school_year(content: VBoxContainer) -> void:
+	content.add_child(HSeparator.new())
+	var grade := SchoolPaths.grade_name(DayState.age)
+	var path: String = DayState.high_school_path()
+	if DayState.age >= 16 and path != "":
+		grade = str(SchoolPaths.HIGH_SCHOOLS[path][0]) + " · " + grade
+	content.add_child(_label(grade,19,TINT))
+	var completed: Dictionary = DayState.school_choice_for(DayState.age)
+	if not completed.is_empty():
+		content.add_child(_label(str(completed.detail),16))
+		return
+	if DayState.resolved:
+		return
+	var available: bool = DayState.can_choose_grade()
+	if DayState.age == 15:
+		for school in SchoolPaths.HIGH_SCHOOLS:
+			var option: Array = SchoolPaths.HIGH_SCHOOLS[school]
+			var choice_button := _button("%s 선택 · 행동력 1점" % option[0],func() -> void:
+				if DayState.choose_high_school(school):
+					_render_from_top()
+			)
+			choice_button.disabled = not available
+			choice_button.tooltip_text = option[1]
+			content.add_child(choice_button)
+			content.add_child(_label(option[1],14,MUTED))
+		return
+	for index in SchoolPaths.GRADES[DayState.age].size():
+		var option: Array = SchoolPaths.GRADES[DayState.age][index]
+		var action := _button("%s · %s" % [option[0],SchoolPaths.EFFECT_LABELS[option[1]]],func() -> void:
+			if DayState.choose_grade_activity(index):
+				_render_from_top()
+		)
+		action.tooltip_text = "행동력 1점"
+		action.disabled = not available
+		content.add_child(action)
 
 func _life_summary(content: VBoxContainer) -> void:
 	var ending := LifeEndingCard.new()
@@ -652,9 +693,19 @@ func _public_goals(content: VBoxContainer) -> void:
 		content.add_child(_label(DayState.career_result,16))
 
 func _business_goals(content: VBoxContainer) -> void:
-	content.add_child(_label("사업",18,TINT))
+	content.add_child(_label("창업",18,TINT))
 	var level: int = DayState.business_level
-	if level < 4:
+	if DayState.route == "founder" and level == 0:
+		var reason: String = DayState.contract_status()
+		var contract := _button("소개받은 주문 맡기 · 순수입 5만 원",func() -> void:
+			if DayState.take_small_contract():
+				_render_from_top()
+		)
+		contract.disabled = reason != "" or "business" in DayState.annual_done
+		content.add_child(contract)
+		if reason != "" and not DayState.resolved:
+			content.add_child(_label(reason,14,MUTED))
+	if level < 4 and DayState.age >= DayState.business_start_age():
 		content.add_child(_label("%s · 근로 10회 · 흑자 %d년 · 준비비 %s" % [
 			DayState.BUSINESS_LEVELS[level+1],DayState.BUSINESS_WINS[level],_won(DayState.BUSINESS_COST[level])
 		],15,MUTED))
@@ -1113,12 +1164,6 @@ func _oracle(content: VBoxContainer) -> void:
 			_fate_preparation(content,false)
 		elif DayState.age in [0,1]:
 			content.add_child(_label("이번 신탁으로 열리는 선택 · " + str(DayState.CHILDHOOD_SUPPORT[DayState.topic].result),16,TINT))
-	if DayState.display_relic >= 0:
-		var relic := Catalog.item(DayState.display_relic)
-		var display := HBoxContainer.new()
-		display.add_child(_relic_icon(relic.id,true))
-		display.add_child(_label(relic.relic,15,TINT))
-		content.add_child(display)
 	_card_row(content)
 	var previous: Dictionary = DayState.prior_reading()
 	if not previous.is_empty():
@@ -1570,27 +1615,32 @@ func _gear(content: VBoxContainer) -> void:
 	_collection(content)
 
 func _loadout(content: VBoxContainer) -> void:
-	content.add_child(_label("장착과 전시",23))
+	content.add_child(_label("장착 장비",23))
 	var rack := HBoxContainer.new()
 	rack.add_theme_constant_override("separation",8)
-	var coat_status := "잠김"
-	if DayState.coat_unlocked:
-		coat_status = "장착 중" if DayState.coat_worn else "미장착"
-	rack.add_child(_loadout_slot("옷",COAT,coat_status,DayState.coat_worn))
-
 	var portrait := TextureRect.new()
 	var personal := GameService.portrait_for(DayState.age)
 	portrait.texture = personal if personal != null else _default_portrait(DayState.age)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = Vector2(76,140)
-	portrait.size_flags_horizontal = SIZE_EXPAND_FILL
+	portrait.custom_minimum_size = Vector2(94,182)
 	rack.add_child(portrait)
 
-	var relic_id: int = DayState.display_relic
-	var relic_art: Texture2D = Catalog.relic_art(relic_id) if relic_id >= 0 else null
-	var relic_status: String = Catalog.item(relic_id).relic if relic_id >= 0 else "비어 있음"
-	rack.add_child(_loadout_slot("신탁 전시",relic_art,relic_status,relic_id >= 0))
+	var slots := GridContainer.new()
+	slots.columns = 2
+	slots.size_flags_horizontal = SIZE_EXPAND_FILL
+	slots.add_theme_constant_override("h_separation",8)
+	slots.add_theme_constant_override("v_separation",8)
+	rack.add_child(slots)
+	var coat_status := "잠김"
+	if DayState.coat_unlocked:
+		coat_status = "기워 붙인 외투" if DayState.coat_worn else "미장착"
+	slots.add_child(_loadout_slot("옷",COAT,coat_status,DayState.coat_worn))
+	for slot in Catalog.GEAR_SLOTS:
+		var relic_id := int(DayState.equipped_relics.get(slot,-1))
+		var relic_art: Texture2D = Catalog.relic_art(relic_id) if relic_id >= 0 else null
+		var relic_status: String = Catalog.item(relic_id).relic if relic_id >= 0 else "비어 있음"
+		slots.add_child(_loadout_slot(Catalog.GEAR_SLOTS[slot],relic_art,relic_status,relic_id >= 0))
 	content.add_child(rack)
 	_coat(content)
 
@@ -1618,7 +1668,7 @@ func _loadout_slot(caption: String, texture: Texture2D, status: String, active: 
 	item.texture = texture
 	item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	item.custom_minimum_size.y = 56
+	item.custom_minimum_size.y = 47
 	if not active:
 		item.modulate.a = 0.55
 	column.add_child(item)
@@ -1696,9 +1746,16 @@ func _collection_entry(content: VBoxContainer, entry: Dictionary) -> void:
 	details.add_child(_label(caption,14,MUTED))
 	if not show_relics:
 		details.add_child(_label("보상 · %s" % entry.relic,15,MUTED))
-	elif unlocked:
-		var action := "전시에서 빼기" if DayState.display_relic == entry.id else "신탁에 전시하기"
-		details.add_child(_button(action,_display_relic.bind(entry.id)))
+	else:
+		var slot := Catalog.gear_slot(entry.id)
+		if unlocked:
+			var equipped := int(DayState.equipped_relics.get(slot,-1))
+			var action := "장착 해제" if equipped == entry.id else "%s에 %s" % [Catalog.GEAR_SLOTS[slot],"교체 장착" if equipped >= 0 else "장착"]
+			var wear := _button(action,_equip_relic.bind(entry.id))
+			wear.disabled = not DayState.can_equip()
+			details.add_child(wear)
+		else:
+			details.add_child(_label(Catalog.GEAR_SLOTS[slot],14,MUTED))
 	content.add_child(row)
 
 func _relic_icon(id: int, illustration: bool) -> TextureRect:
@@ -1711,8 +1768,8 @@ func _relic_icon(id: int, illustration: bool) -> TextureRect:
 	stamp.size_flags_vertical = SIZE_SHRINK_BEGIN
 	return stamp
 
-func _display_relic(id: int) -> void:
-	if DayState.select_display_relic(id):
+func _equip_relic(id: int) -> void:
+	if DayState.toggle_relic(id):
 		_render()
 
 func _coat(content: VBoxContainer) -> void:
@@ -1724,8 +1781,6 @@ func _coat(content: VBoxContainer) -> void:
 	var wear := _button("외투 벗기" if DayState.coat_worn else "외투 장착",_toggle_coat,true)
 	wear.disabled = not DayState.can_equip()
 	content.add_child(wear)
-	if wear.disabled:
-		content.add_child(_label("장착 변경은 새 생애의 첫 행동 전에 할 수 있어요.",15,MUTED))
 
 func _card_row(content: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
@@ -1777,21 +1832,30 @@ func _room(content: VBoxContainer) -> void:
 					content.add_child(_label("부모님과 지내며 어떤 진로를 준비할까?",20))
 					content.add_child(_button("대학 진학 준비",_choose_career.bind("jiyun")))
 					content.add_child(_button("회사 취업 준비",_choose_career.bind("owner")))
+					content.add_child(_button("창업 준비",_choose_career.bind("founder")))
 					return
 			20:
 				if DayState.route == "jiyun" and not DayState.university_eligible():
 					content.add_child(_label("아직 지원할 전공과 장학금을 조사하지 못했다. 다음 모집 일정을 알아볼 수 있다.",16,MUTED))
 				elif DayState.route != "":
-					var work := "회사 면접 보기 · 행동력 2점"
+					var cost: int = DayState.career_action_cost()
+					var work := "회사 면접 보기"
+					var reason := ""
 					if DayState.route == "jiyun":
-						work = "대학 등록하기 · 행동력 2점"
+						work = "대학 등록하기"
 						if not DayState.shared_order:
 							content.add_child(_label("연락을 이어 온 지윤이 접수에 필요한 서류를 알려 줬다. 등록할 수 있게 됐다.",16,TINT))
-					var action := _button(work,func() -> void:
+					elif DayState.route == "founder":
+						work = "소개받은 첫 주문 맡기"
+						reason = DayState.contract_status()
+						content.add_child(_label("인연 4 · 재료비 3만 원 · 주문 대금 8만 원",16,MUTED))
+						if reason != "":
+							content.add_child(_label(reason,15,TINT))
+					var action := _button("%s · 행동력 %d점" % [work,cost],func() -> void:
 						if DayState.finish_preparation():
 							_render()
 					,true)
-					action.disabled = DayState.energy < 2
+					action.disabled = DayState.energy < cost or reason != ""
 					content.add_child(action)
 					content.add_child(_button("오늘 일은 쉬고 기록 남기기",_reveal))
 					return
@@ -1803,9 +1867,13 @@ func _room(content: VBoxContainer) -> void:
 			if DayState.coat_unlocked and not DayState.success:
 				content.add_child(_label("아이템함에 기워 붙인 외투가 들어왔다.",15,TINT))
 		19:
-			content.add_child(_label("대학에 지원하기로 했다. 부모님과 집에서 통학 시간과 기숙사 신청 일정을 같이 확인했다." if DayState.route == "jiyun" else "취업을 준비하기로 했다. 부모님과 저녁을 먹고 현장실습 선배에게 이력서를 보여 줬다.",17))
+			var career: String = DayState.CAREER_NAMES[DayState.route]
+			content.add_child(_label(career + "를 선택했다." if DayState.route == "jiyun" else career + "을 선택했다.",17))
 		20:
-			content.add_child(_label("입학 확정 · 기숙사 신청" if DayState.workshop_ready else "입사 확정 · 기숙사 신청" if DayState.deposit >= 60 else "부모님과 함께 이사 준비를 이어 간다.",17,TINT))
+			if DayState.route == "founder" and DayState.has_first_contract():
+				content.add_child(_label(DayState.career_result,17,TINT))
+			else:
+				content.add_child(_label("입학 확정 · 기숙사 신청" if DayState.workshop_ready else "입사 확정 · 기숙사 신청" if DayState.deposit >= 60 else "부모님과 함께 이사 준비를 이어 간다.",17,TINT))
 	_footer_content.add_child(_button("%s세 시작" % (DayState.age+1),_next_year,true))
 
 func _select_location(location: String) -> void:

@@ -1,5 +1,17 @@
 ﻿# 개발 및 검증
 
+## V1 Android APK
+
+V1은 Android에서 세로 화면으로 실행됩니다. 배포받은 APK를 휴대전화에서 열어 설치하고, 앱 목록에서 **타로 인생기 V1**을 실행합니다. 신탁의 주제와 카드 세 장을 터치해 생애를 시작합니다.
+
+소스에서 APK를 만들려면 Godot 4.5.1, 같은 버전의 Android 내보내기 템플릿, OpenJDK 17, Android SDK를 설정합니다. Godot의 **프로젝트 → 내보내기 → Android APK**에서 개발용 서명 APK를 만들거나 저장소 루트에서 아래 명령을 실행합니다. [Godot Android 내보내기 문서](https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_android.html)
+
+~~~powershell
+godot --headless --path godot --export-debug "Android APK" "$((Get-Location).Path)/release/D08_Tarot_Life_V1.apk"
+~~~
+
+V1의 패키지 이름은 `com.tarotlife.v1`입니다. 기존 Android판과 함께 설치할 수 있습니다.
+
 ## Android
 
 Android Studio에서 `android/`를 프로젝트로 열거나 JDK 17 및 Android SDK 36을 준비해 터미널에서 빌드합니다. 터미널에서 빌드할 때는 `JAVA_HOME`과 `ANDROID_HOME`이 각각 설치 위치를 가리켜야 합니다.

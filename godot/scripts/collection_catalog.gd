@@ -2,6 +2,7 @@ extends RefCounted
 
 const TIERS := ["쉬움","보통","어려움"]
 const TIER_COLORS := [Color("#b2c4b0"),Color("#d5aa70"),Color("#e5a4a8")]
+const GEAR_SLOTS := {"hand":"손","accessory":"장신구","carry":"휴대품"}
 
 # Metric, section title, unit, targets, achievement titles, and corresponding relic names.
 const GROUPS := [
@@ -101,3 +102,13 @@ static func item(id: int) -> Dictionary:
 		"id":id,"tier":tier(group),"metric":row[0],"target":row[3][step],
 		"unit":row[2],"achievement":row[4][step],"relic":row[5][step]
 	}
+
+static func gear_slot(id: int) -> String:
+	var relic: String = item(id).relic
+	for name in ["매듭","리본","펜던트","팔찌","브로치","단추","배지","신발끈","우산끈","무릎끈","안경"]:
+		if relic.contains(name):
+			return "accessory"
+	for name in ["분필","연필","자","집게","장갑","호루라기","초시계","줄칼","골무","펜촉","수리 도구"]:
+		if relic.ends_with(name):
+			return "hand"
+	return "carry"

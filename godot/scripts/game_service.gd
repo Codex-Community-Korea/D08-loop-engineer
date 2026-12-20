@@ -23,7 +23,7 @@ func _ready() -> void:
 	_portrait_request.body_size_limit = 8*1024*1024
 	add_child(_portrait_request)
 	_portrait_request.request_completed.connect(_finish_portrait)
-	if DayState.judge_demo:
+	if OS.has_feature("android") or DayState.judge_demo:
 		portrait_setup_done = true
 		return
 	if OS.has_environment("TAROT_TEST"):
