@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'kr.loopengineer.tarotlife'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.tarotlife.app'
+        minSdk 26
+        targetSdk 36
+        versionCode 5
+        versionName '0.5.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/webAssets'))
+}
+
+def webRoot = rootProject.layout.projectDirectory.dir('../web')
+def bundleWebAssets = tasks.register('bundleWebAssets', Sync) {
+    from(webRoot) {
+        include 'hub.html', 'hub.css', 'hub.mjs', 'style.css', 'deck.mjs', 'music.mjs'
+        include 'relics.mjs', 'people.mjs', 'dailies.mjs', 'minigames.mjs', 'life-portraits.mjs'
+        include 'index.html', 'app.mjs', 'story.mjs'
+        include 'vendor/lifeRestart/**', 'assets/**'
+    }
+    into layout.buildDirectory.dir('generated/webAssets')
+}
+
+tasks.named('preBuild').configure {
+    dependsOn(bundleWebAssets)
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f1ec">
+  <title>타로 인생기 — 푸른 문</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./hub.mjs"></script>
+  <script type="module" src="./music.mjs"></script>
+  <link rel="stylesheet" href="./hub.css">
+</head>
+<body class="hub">
+  <header class="masthead">
+    <span class="wordmark">타로 인생기</span>
+    <div class="hub-tools">
+      <span id="progress" class="progress"></span>
+      <button id="music-toggle" type="button" aria-label="배경 음악" aria-pressed="false">음악</button>
+    </div>
+  </header>
+  <audio id="room-music" src="./assets/room-theme.ogg" preload="none" loop></audio>
+  <main id="game"></main>
+  <footer><a href="./">기존 압축 생애</a> · <a href="./vendor/lifeRestart/LICENSE">lifeRestart MIT</a> · 음악 Teknopazzo (CC0)</footer>
+  <noscript>플레이하려면 JavaScript를 켜 주세요.</noscript>
+</body>
+</html>
