@@ -33,6 +33,7 @@ var life_id := ""
 var endings: Array[String] = []
 var history: Array[Dictionary] = []
 var open_friend_on_arrival := false
+var awaiting_resume_choice := false
 var inventory: PBHotbarInventory
 var _test_mode := false
 
@@ -44,6 +45,7 @@ func _ready() -> void:
 	life_id = str(randi()) + ":" + str(Time.get_ticks_usec())
 	if not _test_mode:
 		_load_state()
+		awaiting_resume_choice = age > 0
 
 func _reset_year() -> void:
 	place = "school"
@@ -65,6 +67,7 @@ func _reset_year() -> void:
 			hand.append(card)
 
 func new_life() -> void:
+	awaiting_resume_choice = false
 	life_id = str(randi()) + ":" + str(Time.get_ticks_usec())
 	age = 0
 	capacity = START_ENERGY
@@ -73,6 +76,14 @@ func new_life() -> void:
 	history.clear()
 	_reset_year()
 	save_state()
+
+func start_over() -> bool:
+	if not _test_mode and FileAccess.file_exists(SAVE_PATH):
+		var save := ProjectSettings.globalize_path(SAVE_PATH)
+		if DirAccess.copy_absolute(save,save + ".previous") != OK:
+			return false
+	new_life()
+	return true
 
 func advance_year() -> bool:
 	if not resolved or age >= LAST_AGE:

@@ -263,6 +263,10 @@ func _render() -> void:
 			container.remove_child(node)
 			node.queue_free()
 
+	if DayState.awaiting_resume_choice:
+		_show_start_menu()
+		return
+
 	var heading := HBoxContainer.new()
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -303,6 +307,23 @@ func _render() -> void:
 			"gym": _gym(content)
 			_: _room(content)
 		section.add_child(_day_record())
+
+func _show_start_menu() -> void:
+	section.add_child(_label("타로 인생기",26))
+	section.add_child(_label("골목 끝 단칸방",20,TINT))
+	section.add_child(_label("월세를 내고 나면 생활비가 빠듯한 집에서 태어난다.",17))
+	section.add_child(_button("0세부터 시작",_start_from_birth,true))
+	section.add_child(_button("%s세 이어하기" % DayState.age,_resume_life))
+
+func _start_from_birth() -> void:
+	if not DayState.start_over():
+		section.add_child(_label("이전 저장을 보관할 수 없어요. 이어하기는 이용할 수 있어요.",16,MUTED))
+		return
+	_render()
+
+func _resume_life() -> void:
+	DayState.awaiting_resume_choice = false
+	_render()
 
 func _avatar(content: VBoxContainer) -> void:
 	content.add_child(_label("내 얼굴로 사는 생애",20))

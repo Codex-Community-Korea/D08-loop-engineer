@@ -11,8 +11,14 @@ func _run() -> void:
 	screen = load("res://scenes/tarot_day.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
-	state.new_life()
+	state.age = 17
+	state.awaiting_resume_choice = true
 	screen._render()
+	assert(tap("17세 이어하기"))
+	assert(state.age==17 and not state.awaiting_resume_choice)
+	state.awaiting_resume_choice = true
+	screen._render()
+	assert(tap("0세부터 시작"))
 
 	assert(state.age==0 and find_button("본인 사진 사용하기")!=null)
 	assert(screen._scene_title()=="골목 끝 단칸방")
