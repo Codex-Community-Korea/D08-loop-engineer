@@ -5,6 +5,7 @@ import {equipment} from '../web/relics.mjs';
 import {activities,freshDay,restoreDay,spendEnergy,train,nextCapacity} from '../web/dailies.mjs';
 import {people,discoverFromAction} from '../web/people.mjs';
 import {newPuzzle,answerPuzzle} from '../web/minigames.mjs';
+import {lifePortrait} from '../web/life-portraits.mjs';
 
 test('나침반은 원본을 보존하고 지정한 카드가 없을 때만 교체한다',()=>{
   const hand=draw();
@@ -102,4 +103,14 @@ test('카드 기억과 균형 저울은 저장된 문제로 판정한다',()=>{
   assert.equal(answerPuzzle(scale,first),null);
   assert.equal(answerPuzzle(scale,first),null);
   assert.equal(answerPuzzle(scale,second),true);
+});
+
+test('생애 초상은 4년판의 성인 전환과 압축 생애의 연령대에 맞춰 바뀐다',()=>{
+  assert.match(lifePortrait(0), /age-00\.webp$/);
+  assert.match(lifePortrait(7), /age-07\.webp$/);
+  assert.match(lifePortrait(13), /age-13\.webp$/);
+  assert.equal(lifePortrait(17),lifePortrait(19));
+  assert.match(lifePortrait(20), /age-20\.webp$/);
+  assert.match(lifePortrait(42), /age-38\.webp$/);
+  assert.match(lifePortrait(60), /age-58\.webp$/);
 });

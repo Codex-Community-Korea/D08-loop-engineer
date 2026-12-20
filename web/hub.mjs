@@ -6,6 +6,7 @@ import {equipment, slots, difficulties} from './relics.mjs';
 import {people, encounterByAction, discoverFromAction} from './people.mjs';
 import {activities, repay, train, startingEnergy, maxEnergy, freshDay, nextCapacity, restoreDay, canSpend, spendEnergy} from './dailies.mjs';
 import {minigames, marks, newPuzzle, answerPuzzle} from './minigames.mjs';
+import {lifePortrait} from './life-portraits.mjs';
 
 const key = 'tarot-room-v1';
 const fresh = () => ({age:17, stats:[0,0,0], log:[], phase:'home', raw:draw(), day:freshDay()});
@@ -98,7 +99,8 @@ function roomScene() {
     return btn('tab2', `${icon}<span>${label}</span>`, 'slot-chip');
   }).join('');
   return `<section class="sky" aria-label="푸른 문의 방">
-    <div class="scene-age">${l.age}세 <span>· ${l.age-16}년 차</span></div>
+    <img class="scene-character ${l.age>=20?'scene-character-adult':''}" src="${lifePortrait(l.age)}" alt="" decoding="async">
+    <div class="scene-age">${l.age}세</div>
     <div class="scene-contacts" aria-label="만난 인연">${contacts}</div>
     <div class="scene-slots" aria-label="장착 유품">${loadout}</div>
     <p>“예순에 열쇠가 네 손으로 돌아온다.”</p>
@@ -136,7 +138,7 @@ function miniChoices() {
   return minigames.map(item => {
     const done=l.day.actions.includes(item.id);
     return `<button type="button" class="mini-option" data-action="mini-start${item.id}" ${canSpend(l.day,item)?'':'disabled'}>
-      <b aria-hidden="true">${item.icon}</b><span><strong>${item.name}</strong><small>${traits[item.trait]} 수련</small></span><small>${done?'완료':'−2'}</small></button>`;
+      <span><strong>${item.name}</strong><small>${traits[item.trait]} 수련</small></span><small class="action-cost">${done?'완료':'2점'}</small></button>`;
   }).join('');
 }
 function puzzleScreen() {
@@ -160,8 +162,9 @@ function dailyScreen() {
     const done = day.actions.includes(action.id);
     const available = canSpend(day, action);
     return `<button type="button" class="daily ${done?'daily-done':''}" data-action="day${action.id}" ${available?'':'disabled'}>
-      <span class="daily-cost">${done?'완료':`−${action.cost}`}</span><b aria-hidden="true">${action.icon}</b>
-      <strong>${action.name}</strong><small>${action.id===train.id?'다음 해 최대치 +1':gainsSummary(dailyGains(action))}</small>
+      <strong>${action.name}</strong>
+      <small>${action.id===train.id?'다음 해 최대치 +1':gainsSummary(dailyGains(action))}</small>
+      <span class="action-cost">${done?'완료':`${action.cost}점`}</span>
     </button>`;
   }).join('');
   return `<section class="daily-panel" aria-label="올해의 일상">
@@ -171,7 +174,7 @@ function dailyScreen() {
     <div class="daily-grid">${grid}</div>
     <div class="mini-grid" aria-label="미니게임">${miniChoices()}</div>
     <p class="daily-feedback" role="status">${day.notes.at(-1) ?? '행동을 고른 뒤 올해의 신탁을 읽을 수 있어요.'}</p>
-    <button class="go oracle-cta" data-action="prepare-oracle" ${picked?'':'disabled'}>✦ 올해의 신탁
+    <button class="go oracle-cta" data-action="prepare-oracle" ${picked?'':'disabled'}>신탁 펼치기
     ${picked && day.remaining ? `<small>남은 행동력 ${day.remaining}점은 소멸해요</small>` : ''}</button>
   </section>`;
 }
@@ -194,7 +197,7 @@ function room(){
   }
   const intro=roomScene();
   if(l.phase==='ready') return intro+`<article>${l.daily}</article>`+
-    (l.age===19?btn('friend','지윤에게 · 나는 방을 떠난다','go')+btn('owner','집주인에게 · 지윤은 다른 방을 찾는다')+ '<small>상대를 고르면 신탁이 열려요.</small>':btn('open','✦ 올해의 신탁 펼치기','go'));
+    (l.age===19?btn('friend','지윤에게 · 나는 방을 떠난다','go')+btn('owner','집주인에게 · 지윤은 다른 방을 찾는다')+ '<small>상대를 고르면 신탁이 열려요.</small>':btn('open','신탁 펼치기','go'));
   return intro+dailyScreen();
 }
 const game=document.querySelector('#game');
@@ -255,8 +258,8 @@ function render(){
   const stats = traits.map((trait,index) => `<span><small>${trait}</small><strong>${l.stats[index]}</strong></span>`).join('');
   game.innerHTML=`<div class="trait-grid" aria-label="기질">${stats}<span><small>인연</small><strong>${state.met.length}/${people.length}</strong></span></div>`+
     (tab===0?room():tab===1?peopleBook():collection(tab===2))+
-    '<nav aria-label="게임 메뉴">'+['내 방','인연','유품함',pending?'업적 ●':'업적'].map((name, index) =>
-      `<button data-action="tab${index}" ${tab === index ? 'class="on" aria-current="page"' : ''}><b aria-hidden="true">${['⌂','♧','◇','✦'][index]}</b>${name}</button>`
+    '<nav aria-label="게임 메뉴">'+['내 방','인연','유품함','업적'].map((name, index) =>
+      `<button data-action="tab${index}" ${tab === index ? 'class="on" aria-current="page"' : ''}>${name}${index===3&&pending?'<span class="nav-unread" aria-label="수령할 유품 있음"></span>':''}</button>`
     ).join('')+'</nav>';
 }
 function restoreTab() {

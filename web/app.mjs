@@ -4,6 +4,8 @@ import {
 
 const game = document.querySelector('#game');
 const progress = document.querySelector('#progress');
+import {lifePortrait, portraitAges} from './life-portraits.mjs';
+
 const storageKey = 'tarot-life:blue-door:v1';
 let state = loadLife();
 let selected = null;
@@ -42,20 +44,20 @@ function escapeText(value) {
   })[character]);
 }
 
-function keyArtwork() {
-  return '<div class="key-art" aria-hidden="true"><div class="key-ring"></div><div class="key-stem"></div><div class="key-teeth"></div></div>';
-}
-
 function renderBirth() {
   return `
     <section class="ceremony" aria-labelledby="screen-title">
-      ${keyArtwork()}
+      ${lifeImage(0)}
       <p class="chapter">출생 · 0세</p>
       <h1 id="screen-title" tabindex="-1">첫 신탁</h1>
       <blockquote>${escapeText(prophecy)}</blockquote>
       <button class="action primary" type="button" data-action="advance">신탁을 안고 태어나기 <span aria-hidden="true">→</span></button>
       ${state.endings.length ? `<p class="record-count">발견한 결말 ${state.endings.length} / 2</p>` : ''}
     </section>`;
+}
+
+function lifeImage(age, compact = false) {
+  return `<img class="life-portrait${compact?' life-portrait-small':''}" src="${lifePortrait(age)}" alt="${age}세의 주인공" decoding="async">`;
 }
 
 function renderStats() {
@@ -88,7 +90,8 @@ function renderDraw(scene) {
   const original = changed ? readFate(scene, scene.hand) : fate;
   return `
     <section class="reading" aria-labelledby="screen-title">
-      <div class="scene-heading">
+      <div class="scene-heading scene-heading-with-portrait">
+        ${lifeImage(scene.age, true)}
         <div><p class="chapter">올해의 신탁 · ${scene.age}세</p><h1 id="screen-title" tabindex="-1">${escapeText(scene.title)}</h1></div>
         ${renderStats()}
       </div>
@@ -112,7 +115,8 @@ function renderResult(scene) {
   const record = state.history.at(-1);
   return `
     <section class="reading result" aria-labelledby="screen-title">
-      <div class="scene-heading">
+      <div class="scene-heading scene-heading-with-portrait">
+        ${lifeImage(scene.age, true)}
         <div><p class="chapter">${scene.age}세의 기록 · ${record.pass ? '성장' : '실패'}</p><h1 id="screen-title" tabindex="-1">${escapeText(scene.title)}</h1></div>
         ${renderStats()}
       </div>
@@ -128,7 +132,7 @@ function renderEnding() {
   const ending = endingFor(state.route, state.history);
   return `
     <section class="ceremony ending" aria-labelledby="screen-title">
-      ${keyArtwork()}
+      ${lifeImage(60)}
       <p class="chapter">60세 · 푸른 문 앞</p>
       <h1 id="screen-title" tabindex="-1">${escapeText(ending.title)}</h1>
       <p class="ending-story">${escapeText(ending.story)}</p>
@@ -137,6 +141,13 @@ function renderEnding() {
       <details class="chronicle">
         <summary>지나온 신탁 · 발견한 결말 ${state.endings.length} / 2</summary>
         <ol>${state.history.map(record => `<li><strong>${record.age}세</strong> ${escapeText(record.text)}</li>`).join('')}</ol>
+      </details>
+      <details class="chronicle">
+        <summary>생애 초상</summary>
+        <div class="life-album">${portraitAges.map(age => `<figure>
+          <img src="${lifePortrait(age)}" alt="${age}세의 주인공" loading="lazy" decoding="async">
+          <figcaption>${age}세</figcaption>
+        </figure>`).join('')}</div>
       </details>
       <button class="action primary" type="button" data-action="restart">다른 생을 시작하기 <span aria-hidden="true">→</span></button>
     </section>`;

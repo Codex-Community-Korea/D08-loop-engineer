@@ -17,6 +17,11 @@ assets.set('/relics.mjs', ['relics.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/people.mjs', ['people.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/dailies.mjs', ['dailies.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/minigames.mjs', ['minigames.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/life-portraits.mjs', ['life-portraits.mjs', 'text/javascript; charset=utf-8']);
+for (const age of ['00','07','13','20','28','38','48','58']) {
+  const path = `assets/life/age-${age}.webp`;
+  assets.set('/' + path, [path, 'image/webp']);
+}
 assets.set('/assets/room-theme.ogg', ['assets/room-theme.ogg', 'audio/ogg']);
 for (const file of ['modules/event','modules/achievement','functions/condition']) {
   const path = 'vendor/lifeRestart/src/' + file + '.js';

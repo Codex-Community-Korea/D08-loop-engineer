@@ -138,6 +138,31 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
   gap: 18px;
 }
 .scene-heading h1 { text-wrap: initial; }
+.life-portrait {
+  display: block;
+  height: clamp(160px, 36svh, 272px);
+  width: auto;
+  max-width: 100%;
+  object-fit: cover;
+  object-position: center 34%;
+  border-radius: 16px;
+  margin: 0 auto 24px;
+}
+.life-portrait-small { width: 72px; height: 88px; border-radius: 12px; margin: 0; }
+.life-album { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+.life-album figure { margin: 0; text-align: center; }
+.life-album img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; border-radius: 8px; }
+.life-album figcaption { margin: 4px 0; color: var(--muted); font-size: .8125rem; }
+.scene-heading.scene-heading-with-portrait {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+@media (max-width: 680px) {
+  .scene-heading.scene-heading-with-portrait { grid-template-columns: auto minmax(0, 1fr); }
+  .scene-heading-with-portrait .stats { grid-column: 1 / -1; justify-self: start; }
+}
 .stats {
   flex: none;
   display: flex;
