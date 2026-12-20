@@ -7,6 +7,7 @@
 ## 실행
 
 - **Android** — [빌드 및 ADB 설치 안내](docs/DEVELOPMENT.md#android). 앱은 4년판에서 시작하며 Android 8.0 이상에서 오프라인으로 실행됩니다.
+- **Play Console** — [Android App Bundle 0.1.0](releases/tarot-life-0.1.0-unsigned.aab). 패키지는 `com.tarotlife.app`이며, 업로드하기 전에 등록된 업로드 키로 서명해야 합니다.
 - **웹** — Node.js 20 이상에서 저장소 루트의 `npm start`를 실행합니다. [4년판](http://127.0.0.1:4173/hub.html)과 [기존 압축 생애](http://127.0.0.1:4173/)를 열 수 있습니다. 기존 시연은 출생 신탁에서 두 60세 엔딩까지 이어집니다.
 - **테스트** — 저장소 루트에서 `npm test`를 실행합니다.
 
