@@ -7,5 +7,3 @@
 *.keystore
 *.aab
 *.apk
-!/releases/
-!/releases/tarot-life-0.1.0-unsigned.aab
