@@ -26,5 +26,6 @@
 - [전체 기획과 마일스톤](docs/PLAN.md)
 - [4년판과 장비 설계](docs/HUB.md)
 - [M1 진행 스크립트, 기록표, 통과 기준](docs/PLAYTEST.md)
+- [1차·결선 심사 기준과 시연 순서](docs/JUDGING.md)
 
 Android 기술 검증과 별도로 실제 참가자의 M1 검증은 대기 중입니다.
