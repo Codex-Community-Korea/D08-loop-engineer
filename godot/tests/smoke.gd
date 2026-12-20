@@ -15,6 +15,7 @@ func _run() -> void:
 	screen._render()
 
 	assert(state.age==0 and find_button("본인 사진 사용하기")!=null)
+	assert(screen._scene_title()=="골목 끝 단칸방")
 	var childhood_paths: Array[String] = []
 	var age_atlas := Image.create_empty(512, 768, false, Image.FORMAT_RGBA8)
 	var service := root.get_node("GameService")

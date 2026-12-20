@@ -17,6 +17,11 @@ const SCHOOL_STORIES := {
 	19:"집주인과 지윤이 푸른 문 앞에 서 있다. 반달 흠집이 있는 열쇠는 아직 내 손에 있다.",
 	20:"이삿짐 상자에서 옛 사진이 나왔다. 한 해 전 열쇠를 건네던 날이 떠오른다."
 }
+const CHILDHOOD_MEMORIES := {
+	2:"비가 들이치면 창가에 대야를 받쳤다. 물이 떨어지는 소리를 세다가 잠들었다.",
+	3:"동네 도서관에서 그림책을 빌렸다. 집에 와서는 가족에게 책장을 한 장씩 넘겨 줬다.",
+	4:"냉장고 문에 붙인 봉투에는 다음 달 월세가 들어 있었다. 가족은 봉투를 닫고 네가 그린 집 그림을 그 옆에 붙였다."
+}
 const JIYUN := preload("res://assets/jiyun.png")
 const MAP_ART := preload("res://assets/neighborhood.webp")
 const ROOM_ART := preload("res://assets/room.webp")
@@ -249,7 +254,7 @@ func _scene_title() -> String:
 	if DayState.age in DayState.ORACLE_AGES:
 		return "%s세의 신탁" % DayState.age
 	if DayState.age not in [17,18,19,20]:
-		return "푸른 문의 예언" if DayState.age == 0 else "%s세, 오늘의 기억" % DayState.age
+		return "골목 끝 단칸방" if DayState.age == 0 else "%s세, 오늘의 기억" % DayState.age
 	return str(SCHOOL_TITLES[DayState.age]) if DayState.place == "school" else str(STORY_TITLES[DayState.place])
 
 func _render() -> void:
@@ -338,11 +343,11 @@ func _pick_photo() -> void:
 
 func _year_page(content: VBoxContainer) -> void:
 	if DayState.age == 0:
-		content.add_child(_label("“예순에, 네가 넘긴 푸른 문의 열쇠가 돌아온다.”",20))
-		content.add_child(_label("첫 생애가 여기서 시작된다. 다음 해부터 열 해마다 신탁이 찾아온다.",16,MUTED))
+		content.add_child(_label("낡은 단칸방에서 태어났다. 월세를 내고 나면 생활비가 빠듯했다.",20))
+		content.add_child(_label("창문 아래로 밤늦게까지 골목을 오가는 발소리가 들렸다.",16,MUTED))
 		content.add_child(_button("본인 사진 사용하기",_select_location.bind("avatar")))
 	else:
-		var story := "가족의 목소리와 창가의 빛이 오늘의 기억이 됐다."
+		var story: String = CHILDHOOD_MEMORIES.get(DayState.age,"가족의 목소리와 창가의 빛이 오늘의 기억이 됐다.")
 		if DayState.age >= 5:
 			story = "학교가 끝난 뒤 골목에서 지윤을 만났다. 오늘 들은 이야기를 일기장에 남겼다."
 		if DayState.age >= 12:
