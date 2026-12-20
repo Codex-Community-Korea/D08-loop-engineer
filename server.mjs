@@ -28,7 +28,7 @@ for (const file of ['modules/event','modules/achievement','functions/condition']
   assets.set('/' + path, [path, 'text/javascript; charset=utf-8']);
 }
 assets.set('/vendor/lifeRestart/LICENSE', ['vendor/lifeRestart/LICENSE','text/plain; charset=utf-8']);
-for (const name of ['tarot-room', 'room-character', ...Array.from({ length: 6 }, (_, i) => 'gear-' + i)]) {
+for (const name of ['tarot-room', 'room-character', 'neighborhood-map', ...Array.from({ length: 6 }, (_, i) => 'gear-' + i)]) {
   const path = 'assets/' + name + '.webp';
   assets.set('/' + path, [path, 'image/webp']);
 }

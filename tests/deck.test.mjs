@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import {imprint,read,draw,odds,omen} from '../web/deck.mjs';
 import {equipment} from '../web/relics.mjs';
-import {activities,freshDay,restoreDay,spendEnergy,train,nextCapacity} from '../web/dailies.mjs';
+import {activities,places,freshDay,restoreDay,spendEnergy,train,nextCapacity} from '../web/dailies.mjs';
 import {people,discoverFromAction} from '../web/people.mjs';
-import {newPuzzle,answerPuzzle} from '../web/minigames.mjs';
+import {newPuzzle,flipCard,concealPair,mazeTarget,moveInMaze} from '../web/minigames.mjs';
 import {lifePortrait} from '../web/life-portraits.mjs';
 
 test('나침반은 원본을 보존하고 지정한 카드가 없을 때만 교체한다',()=>{
@@ -48,7 +48,9 @@ test('유품 100종은 저장 호환 ID와 서로 다른 이름을 사용한다'
 
 test('행동력은 중복 선택과 비용 초과를 막고 구버전 신탁 진행을 복구한다',()=>{
   const day=freshDay();
-  assert.equal(activities.length,9);
+  assert.equal(activities.length,36);
+  assert.equal(new Set(activities.map(({id})=>id)).size,activities.length);
+  assert.ok(places.every(({id})=>activities.filter(action=>action.place===id).length>=5));
   assert.ok(spendEnergy(day,activities[3]));
   assert.equal(day.remaining,1);
   assert.equal(spendEnergy(day,activities[4]),false);
@@ -71,10 +73,11 @@ test('인연 100명은 모두 고유하고 다시 방문할 때 새 인연을 �
   assert.equal(people.length,100);
   for(const field of ['id','name','portrait']) assert.equal(new Set(people.map(person=>person[field])).size,100);
   for(const activity of activities) {
-    const first=discoverFromAction(activity.id,[]);
+    const pool=activity.encounterAction;
+    const first=discoverFromAction(pool,[]);
     assert.ok(first);
-    assert.notEqual(discoverFromAction(activity.id,[first.id]).id,first.id);
-    assert.equal(discoverFromAction(activity.id,people.map(person=>person.id)),undefined);
+    assert.notEqual(discoverFromAction(pool,[first.id]).id,first.id);
+    assert.equal(discoverFromAction(pool,people.map(person=>person.id)),undefined);
   }
 });
 
@@ -90,19 +93,54 @@ test('두 도감은 난이도 50/30/20이며 인연 발견에는 진행 조건�
   assert.equal(discoverFromAction(0,regular,12,1).difficulty,2);
 });
 
-test('카드 기억과 균형 저울은 저장된 문제로 판정한다',()=>{
-  const memory=newPuzzle(11,()=>0);
-  assert.equal(answerPuzzle(memory,memory.solution[0]),null);
-  assert.equal(memory.choices.length,0);
-  memory.step='answer';
-  assert.deepEqual(memory.solution.map(index=>answerPuzzle(memory,index)),[null,null,true]);
-  const scale=newPuzzle(12,()=>0);
-  const first=scale.options.findIndex((weight,index)=>
-    scale.options.some((second,other)=>other!==index&&weight+second===scale.target));
-  const second=scale.options.findIndex((weight,index)=>index!==first&&weight+scale.options[first]===scale.target);
-  assert.equal(answerPuzzle(scale,first),null);
-  assert.equal(answerPuzzle(scale,first),null);
-  assert.equal(answerPuzzle(scale,second),true);
+test('짝맞추기는 틀린 두 장을 저장하고 모든 짝을 찾으면 완주한다',()=>{
+  const game=newPuzzle(11,()=>0);
+  const wrong=game.deck.findIndex(value=>value!==game.deck[0]);
+  assert.ok(flipCard(game,0));
+  assert.ok(flipCard(game,wrong));
+  const saved=JSON.parse(JSON.stringify(game));
+  assert.deepEqual(saved.open,[0,wrong]);
+  assert.equal(saved.attempts,10);
+  assert.ok(!flipCard(saved,3));
+  assert.ok(concealPair(saved));
+  for(const symbol of new Set(saved.deck)) {
+    for(const index of saved.deck.flatMap((value,index)=>value===symbol?[index]:[])) assert.ok(flipCard(saved,index));
+  }
+  assert.equal(saved.status,'won');
+  assert.equal(saved.matched.length,12);
+  const loss={...game,attempts:0};
+  assert.ok(concealPair(loss));
+  assert.equal(loss.status,'lost');
+});
+
+test('등불 미로의 두 지도와 모든 반전은 제한 걸음 안에 풀린다',()=>{
+  for(const base of [.1,.9]) for(const row of [.1,.9]) for(const col of [.1,.9]) {
+    const draws=[base,row,col];
+    const game=newPuzzle(12,()=>draws.shift());
+    const lamps=[...game.board].flatMap((value,index)=>value==='L'?[index]:[]);
+    const queue=[[game.position,0,[]]];
+    const seen=new Set();
+    let route;
+    for(const [position,lit,path] of queue) {
+      if (game.board[position]==='E'&&lit===7) {route=path;break;}
+      for(let direction=0;direction<4;direction++) {
+        const target=mazeTarget({...game,position},direction);
+        if(target===null) continue;
+        const lampIndex=lamps.indexOf(target);
+        const next=lampIndex<0?lit:lit|(1<<lampIndex);
+        const key=`${target}:${next}`;
+        if(seen.has(key)) continue;
+        seen.add(key);
+        queue.push([target,next,[...path,direction]]);
+      }
+    }
+    assert.ok(route?.length<=game.moves);
+    const blocked=[0,1,2,3].find(index=>mazeTarget(game,index)===null);
+    assert.equal(moveInMaze(game,blocked),false);
+    assert.equal(game.moves,30);
+    for(const direction of route) assert.ok(moveInMaze(game,direction));
+    assert.equal(game.status,'won');
+  }
 });
 
 test('생애 초상은 4년판의 성인 전환과 압축 생애의 연령대에 맞춰 바뀐다',()=>{

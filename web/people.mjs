@@ -31,10 +31,12 @@ const neighbors = neighborhoods.flatMap(({action,location,reason,color,entries},
   entries.split('/').map((entry,index) => {
     const [name,role] = entry.split(':');
     const difficulty = index<5?0:index<(groupIndex<3?9:8)?1:2;
+    const school = action===4&&[0,1,6,10].includes(index);
+    const encounterLocation=school?'학교 도서관':location;
     return {
-      action, name, role, color, mark:name[1], difficulty,
-      meeting:`${location}에서 새 인연을 만났다. ${name} · ${role}.`,
-      note:`${location}에서 처음 만난 ${role}. ${reason}`
+      action:school?20:action, name, role, color, mark:name[1], difficulty,
+      meeting:`${encounterLocation}에서 새 인연을 만났다. ${name} · ${role}.`,
+      note:`${encounterLocation}에서 처음 만난 ${role}. ${reason}`
     };
   })
 ).map((entry,index) => ({...entry,id:`local-${index+1}`}));
