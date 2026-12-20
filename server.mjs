@@ -1,0 +1,44 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+
+const assets = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
+  ['/story.mjs', ['story.mjs', 'text/javascript; charset=utf-8']],
+]);
+assets.set('/hub.html', ['hub.html', 'text/html; charset=utf-8']);
+assets.set('/hub.css', ['hub.css', 'text/css; charset=utf-8']);
+assets.set('/hub.mjs', ['hub.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/deck.mjs', ['deck.mjs', 'text/javascript; charset=utf-8']);
+for (const file of ['modules/event','modules/achievement','functions/condition']) {
+  const path = 'vendor/lifeRestart/src/' + file + '.js';
+  assets.set('/' + path, [path, 'text/javascript; charset=utf-8']);
+}
+assets.set('/vendor/lifeRestart/LICENSE', ['vendor/lifeRestart/LICENSE','text/plain; charset=utf-8']);
+for (const name of ['tarot-room', ...Array.from({ length: 6 }, (_, i) => 'gear-' + i)]) {
+  const path = 'assets/' + name + '.webp';
+  assets.set('/' + path, [path, 'image/webp']);
+}
+const host = '127.0.0.1';
+const port = Number(process.env.PORT ?? 4173);
+const webRoot = new URL('./web/', import.meta.url);
+
+createServer(async (request, response) => {
+  const [path] = request.url.split('?');
+  const asset = assets.get(path);
+  if (!asset) {
+    response.writeHead(404).end();
+    return;
+  }
+  const [name, contentType] = asset;
+  try {
+    const body = await readFile(new URL(name, webRoot));
+    response.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store' }).end(body);
+  } catch {
+    response.writeHead(500).end();
+  }
+}).listen(port, host, () => {
+  console.log(`타로 인생기: http://${host}:${port}`);
+});
