@@ -1,0 +1,21 @@
+config_version=5
+
+[application]
+config/name="타로 인생기 · 지윤의 편지"
+run/main_scene="res://scenes/tarot_day.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+
+[autoload]
+DayState="*res://scripts/session.gd"
+
+[display]
+window/size/viewport_width=540
+window/size/viewport_height=880
+window/size/window_width_override=540
+window/size/window_height_override=850
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.95, 0.94, 0.92, 1)
