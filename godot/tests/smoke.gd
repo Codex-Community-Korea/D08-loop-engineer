@@ -51,21 +51,24 @@ func _run() -> void:
 	for age in range(12,17):
 		assert(tap("%s세로 가기" % (age+1)))
 
-	assert(tap("자료관"))
-	assert(tap("계약서 대조하기 · 행동력 1점"))
+	assert(tap("운동장"))
+	assert(tap("체력 단련 · 행동력 2점"))
+	var starting_capacity: int = state.capacity
 	for age in range(17,21):
 		assert(state.age==age)
+		if age==18:
+			assert(state.capacity==starting_capacity+1)
 		assert(tap("학교"))
 		assert(tap("지윤에게 말 걸기"))
 		for i in range(4):
 			assert(tap("계속"))
 		assert(tap("편지 받기 · 행동력 1점"))
 		assert(state.inventory.get_quantity("folded_letter")==1)
-		assert(tap("내 방에서 신탁 보기"))
+		assert(tap("내 방으로 가기"))
 		if age==19:
 			assert(not state.reveal())
 			assert(tap("지윤에게 건네기 · 나는 방을 떠난다"))
-		state.roll=0.8
+		state.roll=0.5 if age==17 else 0.8
 		assert(tap("올해의 기록 남기기"))
 		assert(state.resolved)
 		if age==17:

@@ -18,7 +18,6 @@ var age := 0
 var capacity := START_ENERGY
 var energy := START_ENERGY
 var roll := 0.0
-var researched := false
 var trained := false
 var resolved := false
 var success := false
@@ -51,7 +50,6 @@ func _reset_year() -> void:
 	choice = ""
 	energy = capacity
 	roll = randf()
-	researched = false
 	trained = false
 	resolved = false
 	success = false
@@ -95,7 +93,7 @@ func finish_prologue() -> bool:
 	return advance_year()
 
 func select_location(location: String) -> void:
-	if location not in ["school","archive","room","gear","avatar"]:
+	if location not in ["school","gym","room","gear","avatar"]:
 		return
 	place = location
 	save_state()
@@ -111,16 +109,8 @@ func choose(action: String) -> bool:
 	save_state()
 	return true
 
-func look_up_contract() -> bool:
-	if place != "archive" or researched or resolved or energy < 1:
-		return false
-	researched = true
-	energy -= 1
-	save_state()
-	return true
-
 func train() -> bool:
-	if place != "archive" or trained or resolved or age >= 20 or capacity >= MAX_ENERGY or energy < 2:
+	if place != "gym" or trained or resolved or age >= 20 or capacity >= MAX_ENERGY or energy < 2:
 		return false
 	trained = true
 	energy -= 2
@@ -135,7 +125,7 @@ func offer_key(recipient: String) -> bool:
 	return true
 
 func can_equip() -> bool:
-	return age == 17 and energy == capacity and not resolved and choice == "" and not trained and not researched
+	return age == 17 and energy == capacity and not resolved and choice == "" and not trained
 
 func toggle_coat() -> bool:
 	if not coat_unlocked or not can_equip():
@@ -219,10 +209,6 @@ func swap_cards(from: int, to: int) -> bool:
 
 func chance() -> float:
 	var base := 0.68 if choice == "letter" else 0.6
-	if researched:
-		base += 0.16
-		if inventory.get_quantity("folded_letter") > 0:
-			base += 0.06
 	if hand.size() == 3:
 		var need := (hand[2] + int(hand[2] / 3.0)) % 3
 		base += 0.04 if hand[0] % 3 == need else -0.04
@@ -259,7 +245,7 @@ func save_state() -> void:
 		return
 	file.store_string(JSON.stringify({
 		"place":place,"choice":choice,"energy":energy,"roll":roll,"age":age,"capacity":capacity,
-		"trained":trained,"researched":researched,"resolved":resolved,"success":success,"route":route,
+		"trained":trained,"resolved":resolved,"success":success,"route":route,
 		"hand":hand,"swapped":swapped,"coat_unlocked":coat_unlocked,"coat_worn":coat_worn,
 		"history":history,"endings":endings,"inventory":inventory.to_json(),
 		"note":note,"note_source":note_source,"topic":topic,"life_id":life_id
@@ -281,7 +267,9 @@ func _load_state() -> void:
 	var data: Dictionary = value
 	life_id = str(data.get("life_id",life_id))
 	place = str(data.get("place","school"))
-	if place not in ["school","archive","room","gear","avatar"]:
+	if place == "archive":
+		place = "gym"
+	if place not in ["school","gym","room","gear","avatar"]:
 		place = "school"
 	choice = str(data.get("choice",""))
 	if choice not in ["","letter","promise"]:
@@ -292,12 +280,13 @@ func _load_state() -> void:
 	capacity = clampi(int(data.get("capacity",START_ENERGY)),START_ENERGY,MAX_ENERGY)
 	energy = clampi(int(data.get("energy",capacity)),0,capacity)
 	roll = clampf(float(data.get("roll",roll)),0,1)
-	researched = bool(data.get("researched",false))
 	trained = bool(data.get("trained",false))
 	topic = str(data.get("topic",""))
 	if not TOPICS.has(topic):
 		topic = ""
 	resolved = bool(data.get("resolved",false)) and (choice != "" or topic != "")
+	if not resolved and bool(data.get("researched",false)):
+		energy = mini(energy + 1,capacity)
 	success = bool(data.get("success",false)) and resolved
 	route = str(data.get("route",""))
 	if route not in ["","jiyun","owner"]:

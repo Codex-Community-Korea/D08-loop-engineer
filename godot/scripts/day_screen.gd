@@ -8,12 +8,12 @@ const TINT := Color("#ebc792")
 const TINT_INK := Color("#211a11")
 const LINE := Color("#554d43")
 const SELECTED := Color("#383027")
-const PLACE_NAMES := {"school":"학교","archive":"자료관","room":"내 방","gear":"유품함","avatar":"내 초상"}
-const STORY_TITLES := {"archive":"오래된 계약서","room":"저녁의 신탁","gear":"다음 생애에 가져갈 것","avatar":"나이마다 달라지는 얼굴"}
-const SCHOOL_TITLES := {17:"지윤의 편지",18:"계약 만료일",19:"푸른 문의 열쇠",20:"이삿짐 속 사진"}
+const PLACE_NAMES := {"school":"학교","gym":"운동장","room":"내 방","gear":"유품함","avatar":"내 초상"}
+const STORY_TITLES := {"gym":"운동장","room":"일기장","gear":"다음 생애에 가져갈 것","avatar":"나이마다 달라지는 얼굴"}
+const SCHOOL_TITLES := {17:"지윤의 편지",18:"빈방 소식",19:"푸른 문의 열쇠",20:"이삿짐 속 사진"}
 const SCHOOL_STORIES := {
 	17:"집주인이 내일 방을 비우라고 했다며, 접은 편지를 내민다.",
-	18:"지윤이 작년에 적어 둔 주소를 들고 왔다. 이번에는 계약 날짜를 같이 확인하자고 한다.",
+	18:"지윤이 푸른 문 옆에 빈방이 생겼다는 소식을 들었다. 수업이 끝나면 함께 들러 보자고 한다.",
 	19:"집주인과 지윤이 푸른 문 앞에 서 있다. 반달 흠집이 있는 열쇠는 아직 내 손에 있다.",
 	20:"이삿짐 상자에서 옛 사진이 나왔다. 한 해 전 열쇠를 건네던 날이 떠오른다."
 }
@@ -162,7 +162,7 @@ func _stat_row() -> HBoxContainer:
 	row.add_theme_constant_override("separation",12)
 	var stats := [
 		["행동력","%s/%s" % [DayState.energy,DayState.capacity]],
-		["관찰",str(DayState.trait_total("letter") + int(DayState.researched))],
+		["관찰",str(DayState.trait_total("letter"))],
 		["절제",str(DayState.trait_total("promise"))]
 	]
 	for stat in stats:
@@ -273,7 +273,7 @@ func _render() -> void:
 
 	section.add_child(_stat_row())
 	section.add_child(_life_scene())
-	for destination in [["school","학교"],["archive","자료관"],["room","내 방"],["gear","유품"],["avatar","내 초상"]]:
+	for destination in [["school","학교"],["gym","운동장"],["room","내 방"],["gear","유품"],["avatar","내 초상"]]:
 		var id := str(destination[0])
 		var tab := _button(str(destination[1]),_select_location.bind(id))
 		tab.toggle_mode = true
@@ -295,7 +295,7 @@ func _render() -> void:
 	else:
 		match DayState.place:
 			"school": _school(content)
-			"archive": _archive(content)
+			"gym": _gym(content)
 			_: _room(content)
 		section.add_child(_day_record())
 
@@ -404,8 +404,7 @@ func _day_record() -> VBoxContainer:
 	record.add_child(_label("오늘의 기록",15,MUTED))
 	var entries := [
 		["지윤의 부탁 듣기","완료" if spoke_to_jiyun or DayState.choice!="" else "남음"],
-		["계약서 대조하기","완료" if DayState.researched else ("건너뜀" if DayState.resolved else "선택")],
-		["신탁 펼치기","완료" if DayState.resolved else "남음"]
+		["올해의 기록 남기기","완료" if DayState.resolved else "남음"]
 	]
 	for entry in entries:
 		var row := HBoxContainer.new()
@@ -427,9 +426,7 @@ func _school(content: VBoxContainer) -> void:
 	content.add_child(walk)
 	if DayState.choice != "":
 		content.add_child(_label("지윤의 편지를 받았다." if DayState.choice == "letter" else "지윤과 함께 방을 찾기로 했다.",17,TINT))
-		if not DayState.researched and DayState.energy > 0 and not DayState.resolved:
-			content.add_child(_button("자료관에서 단서 찾기",_select_location.bind("archive")))
-		content.add_child(_button("내 방에서 신탁 보기",_select_location.bind("room"),true))
+		content.add_child(_button("내 방으로 가기",_select_location.bind("room"),true))
 		return
 
 	if not spoke_to_jiyun:
@@ -442,19 +439,14 @@ func _school(content: VBoxContainer) -> void:
 	promise.disabled = DayState.energy < 2
 	content.add_child(promise)
 
-func _archive(content: VBoxContainer) -> void:
-	if DayState.researched:
-		content.add_child(_label("푸른 문 옆 작은 방이 하루 더 비어 있다.",18,TINT))
-	else:
-		content.add_child(_label("옛 임대 계약서의 주소와 퇴거 날짜를 비교할 수 있다.",17,MUTED))
-	var search := _button("계약서 대조하기 · 행동력 1점",_research,true)
-	search.disabled = DayState.researched or DayState.resolved or DayState.energy < 1
-	content.add_child(search)
+func _gym(content: VBoxContainer) -> void:
 	if DayState.age < 20:
-		var practice := _button("체력 단련 · 행동력 2점",_train)
-		practice.disabled = DayState.resolved or DayState.trained or DayState.capacity >= 6 or DayState.energy < 2
+		var practice := _button("체력 단련 · 행동력 2점",_train,true)
+		practice.disabled = DayState.resolved or DayState.trained or DayState.capacity >= DayState.MAX_ENERGY or DayState.energy < 2
 		content.add_child(practice)
 		content.add_child(_label("단련 완료 · 내년 최대 행동력 +1" if DayState.trained else "단련하면 다음 해 최대 행동력이 1 늘어요.",15,MUTED))
+	else:
+		content.add_child(_label("학교 운동장을 마지막으로 둘러봤다.",17,MUTED))
 
 func _gear(content: VBoxContainer) -> void:
 	content.add_child(_label("옷 · 기워 붙인 외투",21))
@@ -491,7 +483,7 @@ func _card_row(content: VBoxContainer) -> void:
 
 func _room(content: VBoxContainer) -> void:
 	if DayState.choice == "":
-		content.add_child(_label("오늘의 신탁에는 지윤과 나눈 이야기가 필요하다.",16,MUTED))
+		content.add_child(_label("학교에서 지윤을 만나고 돌아오자.",16,MUTED))
 		content.add_child(_button("학교에서 지윤 만나기",_select_location.bind("school"),true))
 		return
 	if not DayState.resolved:
@@ -500,8 +492,7 @@ func _room(content: VBoxContainer) -> void:
 			content.add_child(_button("지윤에게 건네기 · 나는 방을 떠난다",_offer_key.bind("jiyun")))
 			content.add_child(_button("집주인에게 맡기기 · 나는 방에 남는다",_offer_key.bind("owner")))
 			return
-		var recap := "계약서에서 확인한 내용을 오늘의 기록에 남긴다." if DayState.researched else "오늘 지윤과 나눈 이야기를 기록한다."
-		content.add_child(_label(recap,16,MUTED))
+		content.add_child(_label("지윤과 나눈 이야기를 기록한다.",16,MUTED))
 		content.add_child(_button("올해의 기록 남기기",_reveal,true))
 		return
 	if DayState.age == 20:
@@ -512,9 +503,7 @@ func _room(content: VBoxContainer) -> void:
 		return
 	if DayState.age == 19:
 		content.add_child(_label("지윤이 방을 얻었고, 나는 푸른 문을 나섰다." if DayState.route == "jiyun" else "나는 이 방에 남았다. 지윤은 새 방을 찾으러 떠났다.",17))
-	if DayState.success and DayState.choice == "letter" and DayState.researched:
-		content.add_child(_label("편지의 주소와 계약서가 일치한다. 지윤에게 하루 더 머물 방을 찾아 줬다.",17))
-	elif DayState.success:
+	if DayState.success:
 		content.add_child(_label("지윤에게 잠시 머물 곳을 구했다. 해가 지기 전 함께 짐을 옮긴다.",17))
 	else:
 		content.add_child(_label("오늘은 방을 구하지 못했다. 지윤과 내일 함께 문을 두드리기로 했다.",17))
@@ -539,10 +528,6 @@ func _open_pixel_school() -> void:
 
 func _choose(action: String) -> void:
 	if DayState.choose(action):
-		_render()
-
-func _research() -> void:
-	if DayState.look_up_contract():
 		_render()
 
 func _train() -> void:
@@ -587,7 +572,7 @@ func _restart() -> void:
 func _open_jiyun() -> void:
 	var lines: Array[String] = ["있잖아. 집주인이 내일까지 방을 비우래.","주소를 적어 왔어. 잠깐 같이 찾아봐 줄래?"]
 	match DayState.age:
-		18: lines = ["작년에 들은 주소 기억해?","계약 마감 날짜를 오늘은 꼭 확인하고 싶어."]
+		18: lines = ["작년에 갔던 푸른 문 기억해?","그 옆방이 비었대. 수업 끝나고 같이 가 볼래?"]
 		19: lines = ["푸른 문의 열쇠가 네게 있다는 건 알아.","누구에게 맡기든, 오늘 안에 말해 줘."]
 		20: lines = ["짐을 정리하다가 옛 사진을 찾았어.","우리, 그날 푸른 문 앞에서 많이 망설였지."]
 	overlay.show()
