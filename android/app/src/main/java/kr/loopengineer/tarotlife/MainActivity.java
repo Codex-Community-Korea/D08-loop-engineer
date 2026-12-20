@@ -137,6 +137,7 @@ public final class MainActivity extends Activity {
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
         if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".ogg")) return "audio/ogg";
         if (lower.endsWith(".svg")) return "image/svg+xml";
         if (lower.endsWith(".woff2")) return "font/woff2";
         if (lower.endsWith("/license")) return "text/plain";

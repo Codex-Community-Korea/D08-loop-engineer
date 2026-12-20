@@ -12,6 +12,8 @@ assets.set('/hub.html', ['hub.html', 'text/html; charset=utf-8']);
 assets.set('/hub.css', ['hub.css', 'text/css; charset=utf-8']);
 assets.set('/hub.mjs', ['hub.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/deck.mjs', ['deck.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/music.mjs', ['music.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/assets/room-theme.ogg', ['assets/room-theme.ogg', 'audio/ogg']);
 for (const file of ['modules/event','modules/achievement','functions/condition']) {
   const path = 'vendor/lifeRestart/src/' + file + '.js';
   assets.set('/' + path, [path, 'text/javascript; charset=utf-8']);

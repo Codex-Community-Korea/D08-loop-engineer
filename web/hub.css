@@ -1,5 +1,7 @@
 ﻿.hub .masthead,.hub #game {width:min(92%,590px)}
 .hub a,.hub strong {color:var(--gold)}
+.hub-tools {display:flex;align-items:center;gap:10px}
+.hub .hub-tools button {width:auto;padding:6px 8px;white-space:nowrap}
 .hub h1 {font-size:1.65rem;margin:18px 0}
 .hub p {line-height:1.65;word-break:keep-all}
 .hub small {display:block;color:var(--muted);line-height:1.6;font-size:.82rem}

@@ -25,7 +25,7 @@ android {
 def webRoot = rootProject.layout.projectDirectory.dir('../web')
 def bundleWebAssets = tasks.register('bundleWebAssets', Sync) {
     from(webRoot) {
-        include 'hub.html', 'hub.css', 'hub.mjs', 'style.css', 'deck.mjs'
+        include 'hub.html', 'hub.css', 'hub.mjs', 'style.css', 'deck.mjs', 'music.mjs'
         include 'index.html', 'app.mjs', 'story.mjs'
         include 'vendor/lifeRestart/**', 'assets/**'
     }
