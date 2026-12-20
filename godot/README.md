@@ -1,34 +1,41 @@
-# 타로 인생기 · 지윤의 편지
+﻿# 타로 인생기 · 푸른 문의 생애
 
-Godot 4.5.1에서 실행하는 독립 시연입니다. **학교 → 자료관 → 내 방**을 눌러 장소를 바꿉니다. 학교에서 지윤과 대화한 뒤 행동을 고르고, 자료관에서 단서를 선택적으로 조사한 다음 내 방에서 신탁을 엽니다. 행동과 조사에 행동력을 쓰며, 신탁을 펼치기 전에는 징조를 확인할 수 있습니다.
+Godot 4.5.1에서 실행하는 독립 시연입니다. 0세에 시작해 매년 한 살씩 올라갑니다. 1·11·21·31세에는 성장운·인연운·재물운·전환운 중 하나를 고릅니다. 17~20세는 학교·자료관·내 방을 눌러 지윤의 편지, 열쇠 선택, 후일담을 진행합니다.
 
-Godot에서 [project.godot](project.godot)을 가져와 **F6 대신 F5**로 프로젝트를 실행합니다. 터미널에서는 프로젝트 폴더에서 `godot --path .`로 실행할 수 있습니다. 진행 기록은 Godot 사용자 데이터 폴더의 `tarot_letter_day.json`에 저장합니다. 기존 웹·Android판과는 별도의 저장 파일입니다.
+## 실행
 
-## 시연 범위
+Godot에서 [project.godot](project.godot)을 가져와 F5로 실행합니다. 터미널에서는 저장소 루트에서 `godot --path godot`로 실행할 수 있습니다. 진행은 Godot 사용자 데이터 폴더에 저장되며 기존 웹·Android판과 공유하지 않습니다.
 
-- 17세 하루, 장소 3개, 지윤과의 대화, 일상 선택 2가지, 선택 조사 1가지, 신탁 결과까지 구현했습니다.
-- Godot Cozy RPG Starter의 타입라이터 대화창과 JSON 인벤토리를 사용합니다.
-- 화면 순서는 ‘나 혼자만 상한가’ 공식 소개에서 확인한 상태 → 인물 → 행동의 흐름을 참고했습니다. [공식 소개](https://up.seizemode.com/)
-- Windows Godot 프로젝트입니다. 이 시연의 Android APK와 Play Console 배포는 아직 준비하지 않았습니다.
+학교의 **픽셀 학교 둘러보기**는 선택 기능입니다. 방향키, WASD 또는 화면 버튼으로 교실 입구에 다가가고, 지윤 가까이에서 E 또는 **대화**를 눌러 일상 화면의 대화로 돌아옵니다.
 
-## 화면 개편
+## 본인 초상과 신탁 해설
 
-Unslop 검토에서 중앙 삽화와 여러 상자가 같은 비중을 차지하고, 본문 밖에 놓인 장소 버튼이 다음 행동의 시선을 끊는 것을 확인했습니다. 그림 위에 현재 사건의 제목을 놓고, 서술과 선택을 별도의 패널 없이 바로 이어 읽게 구성했습니다. 강조색은 남은 행동력, 현재 장소, 주 행동에 사용합니다. 오늘의 기록에는 대화, 선택 조사, 신탁의 진행 상태가 실제 플레이에 따라 표시됩니다.
+1. 저장소 루트의 로컬 `.env`에 `OPENAI_API_KEY`를 설정합니다. 모델 이름은 [예시 파일](../.env.example)에서 확인할 수 있습니다.
+2. 저장소 루트에서 `npm run godot:api`를 실행합니다. Godot 시연은 로컬 서버 `127.0.0.1:4190`에 연결합니다.
+3. **내 초상 → 사진 고르기 → 본인 사진으로 진행**을 누르면 사진 한 장을 한 번 전송해 0·1·2·3·4·5·10·15·20·25·30·35세 초상 시트를 생성합니다. 이후 나이가 달라져도 저장된 시트에서 현재 나이의 초상을 꺼내 씁니다.
 
-Apple HIG의 계층과 탐색 원칙을 참고해 장소 이동은 화면 아래에 두고, 사건 본문만 스크롤하도록 구성했습니다. 버튼은 기본 높이 48로 두고, 작은 창에서는 화면에 표시되는 높이가 최소 44픽셀에 가깝게 유지되도록 보정합니다. 선택된 탭은 글자와 바탕을 함께 바꿉니다. [Unslop](https://github.com/heydamir/unslop) · [Apple Design Skill](https://github.com/BDEfvox/apple-design-skill)
+본인이 사용을 허락한 사진을 사용합니다. 수락 버튼을 누를 때 앱에서 크기를 조정해 다시 인코딩한 이미지를 전송합니다. 게임은 생성된 결과만 로컬에 저장합니다. **기본 인물로 돌아가기**로 로컬 초상을 지울 수 있습니다.
+
+신탁을 펼치면 먼저 카드와 판정을 확정합니다. 서버가 연결되어 있으면 같은 운의 직전 나이·카드·해설과 현재 카드·사건 결과, 기본 게임 삽화를 Responses API에 보냅니다. 신탁 해설에는 사용자 사진을 보내지 않습니다. 같은 운을 다시 보면 직전 카드와 겹치지 않으며, 서버가 없거나 요청이 실패했을 때도 직전 주제를 잇는 기본 해설을 기록합니다.
+
+API 키는 서버에서만 사용합니다. 이 서버는 로컬 시연용입니다. 인터넷에 배포하려면 별도 서버 주소와 인증·사용량 관리가 필요합니다. 이번 Godot 버전의 Android APK는 아직 준비하지 않았습니다. [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) · [Image API](https://developers.openai.com/api/docs/guides/image-generation)
 
 ## 테스트
 
-```powershell
+~~~powershell
+npm test
 $env:TAROT_TEST = '1'
-godot --headless --path . --script res://tests/smoke.gd --quit-after 120
+godot --headless --path godot --script res://tests/smoke.gd
+godot --headless --fixed-fps 60 --path godot --script res://tests/pixel_smoke.gd
 Remove-Item Env:TAROT_TEST
-```
+~~~
 
-테스트는 실제 화면 버튼으로 장소 이동, 대화, 두 선택, 편지 인벤토리, 신탁 결과, 다시 시작을 확인합니다. 테스트 모드에서는 디스크 저장을 사용하지 않습니다.
+나이 진행, 네 번의 신탁, 같은 운의 이전 기록, 두 인생 분기, 픽셀 맵의 걷기와 출입구 연결을 확인합니다. 유료 API 요청은 모의 응답으로 검사합니다.
 
-## 출처
+## 화면과 출처
 
-- 대화와 인벤토리 스크립트는 [Pixel Borough Starter](https://github.com/jameswilliamhoward3-wq/godot4-cozy-rpg-starter-template)의 `74070fe`에서 가져왔습니다. [MIT 원문](vendor/pixel-borough/LICENSE)
-- 주인공, 방, 동네 지도는 기존 타로 인생기 에셋입니다. 지윤의 픽셀 초상은 [DiceBear Pixel Art](https://www.dicebear.com/styles/pixel-art/)를 사용했습니다.
-- 배경음은 Teknopazzo가 연주한 사티의 〈짐노페디 1번〉 CC0 녹음입니다. [원본 및 라이선스](https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg)
+- 주인공 장면 아래에서 사건과 선택이 이어지게 하고, 장소 이동은 하단에 두었습니다. [Unslop](https://github.com/heydamir/unslop) · [Apple Design Skill](https://github.com/BDEfvox/apple-design-skill) · [나 혼자만 상한가 공식 소개](https://up.seizemode.com/)
+- 이동·출입구·대화·인벤토리 스크립트는 [Pixel Borough Starter](https://github.com/jameswilliamhoward3-wq/godot4-cozy-rpg-starter-template)의 `74070fe`를 사용합니다. 출입구 전환은 물리 계산 뒤에 실행되도록 수정했습니다. [MIT 원문](vendor/pixel-borough/LICENSE)
+- 픽셀 맵 타일은 Kenney RPG Urban Pack과 Roguelike RPG Pack을 사용합니다. [공개 미러의 출처](https://github.com/blopa/top-down-react-phaser-game-template#assets-by-kenneynl)
+- 기본 1~4세 초상은 기존 가상 주인공을 참조해 내장 ImageGen으로 만든 투명 2×2 시트를 WebP 4장으로 나눴습니다. 네 나이의 윤곽과 의상은 구분하고, 창가 조명과 머리색은 유지했습니다. 나머지 초상과 방·동네 지도는 기존 타로 인생기 그림입니다.
+- 지윤의 초상은 [DiceBear Pixel Art](https://www.dicebear.com/styles/pixel-art/)를 사용했습니다. 배경음은 Teknopazzo가 연주한 사티의 〈짐노페디 1번〉 CC0 녹음입니다. [녹음 원본](https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg)

@@ -1,5 +1,12 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { oracleHandler } from './oracle-api.mjs';
+import { portraitHandler } from './portrait-api.mjs';
+
+const envPath = fileURLToPath(new URL('./.env', import.meta.url));
+if (typeof process.loadEnvFile === 'function' && existsSync(envPath)) process.loadEnvFile(envPath);
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -47,11 +54,16 @@ for (let family = 0; family < 8; family++) {
   }
 }
 const host = '127.0.0.1';
-const port = Number(process.env.PORT ?? 4173);
+const apiMode = process.argv.includes('--godot-api');
+const port = apiMode ? 4190 : Number(process.env.PORT ?? 4173);
 const webRoot = new URL('./web/', import.meta.url);
+const note = oracleHandler({ key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL });
+const portrait = portraitHandler({ key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_IMAGE_MODEL });
 
 createServer(async (request, response) => {
   const [path] = request.url.split('?');
+  if (path === '/api/oracle-note') return note(request, response);
+  if (path === '/api/portrait') return portrait(request, response);
   const asset = assets.get(path);
   if (!asset) {
     response.writeHead(404).end();

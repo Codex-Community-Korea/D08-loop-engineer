@@ -5,7 +5,8 @@
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/story.test.mjs tests/deck.test.mjs"
+    "godot:api": "node server.mjs --godot-api",
+    "test": "node --test tests/story.test.mjs tests/deck.test.mjs tests/oracle-api.test.mjs"
   },
   "repository": {
     "type": "git",

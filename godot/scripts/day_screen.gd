@@ -8,12 +8,21 @@ const TINT := Color("#ebc792")
 const TINT_INK := Color("#211a11")
 const LINE := Color("#554d43")
 const SELECTED := Color("#383027")
-const PLACE_NAMES := {"school":"학교","archive":"자료관","room":"내 방"}
-const STORY_TITLES := {"school":"지윤의 편지","archive":"오래된 계약서","room":"저녁의 신탁"}
+const PLACE_NAMES := {"school":"학교","archive":"자료관","room":"내 방","gear":"유품함","avatar":"내 초상"}
+const STORY_TITLES := {"archive":"오래된 계약서","room":"저녁의 신탁","gear":"다음 생애에 가져갈 것","avatar":"나이마다 달라지는 얼굴"}
+const SCHOOL_TITLES := {17:"지윤의 편지",18:"계약 만료일",19:"푸른 문의 열쇠",20:"이삿짐 속 사진"}
+const SCHOOL_STORIES := {
+	17:"집주인이 내일 방을 비우라고 했다며, 접은 편지를 내민다.",
+	18:"지윤이 작년에 적어 둔 주소를 들고 왔다. 이번에는 계약 날짜를 같이 확인하자고 한다.",
+	19:"집주인과 지윤이 푸른 문 앞에 서 있다. 반달 흠집이 있는 열쇠는 아직 내 손에 있다.",
+	20:"이삿짐 상자에서 옛 사진이 나왔다. 한 해 전 열쇠를 건네던 날이 떠오른다."
+}
 const JIYUN := preload("res://assets/jiyun.png")
 const MAP_ART := preload("res://assets/neighborhood.webp")
 const ROOM_ART := preload("res://assets/room.webp")
 const PROTAGONIST := preload("res://assets/protagonist.webp")
+const ADULT := preload("res://assets/age-20.webp")
+const COAT := preload("res://assets/coat.webp")
 const MUSIC := preload("res://assets/room-theme.ogg")
 
 var section: VBoxContainer
@@ -24,6 +33,9 @@ var music_button: Button
 var overlay: ColorRect
 var dialogue: PBDialogueBox
 var spoke_to_jiyun := false
+var selected_card := -1
+var photo_dialog: FileDialog
+var preview_age := 0
 
 func _ready() -> void:
 	theme = _day_theme()
@@ -63,8 +75,20 @@ func _ready() -> void:
 	add_child(music)
 	_render()
 	_build_dialogue()
+	photo_dialog = FileDialog.new()
+	photo_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	photo_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	photo_dialog.use_native_dialog = true
+	photo_dialog.filters = PackedStringArray(["*.jpg, *.jpeg, *.png ; 이미지 파일"])
+	add_child(photo_dialog)
+	photo_dialog.file_selected.connect(GameService.select_photo)
+	GameService.changed.connect(_render)
 	get_window().size_changed.connect(_fit_hit_targets)
 	_fit_hit_targets()
+	if DayState.open_friend_on_arrival:
+		DayState.open_friend_on_arrival = false
+		if DayState.choice == "":
+			_open_jiyun.call_deferred()
 
 func _day_theme() -> Theme:
 	var custom := Theme.new()
@@ -137,9 +161,9 @@ func _stat_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	var stats := [
-		["행동력","%s/3" % DayState.energy],
-		["관찰",str(int(DayState.choice == "letter") + int(DayState.researched))],
-		["절제",str(int(DayState.choice == "promise"))]
+		["행동력","%s/%s" % [DayState.energy,DayState.capacity]],
+		["관찰",str(DayState.trait_total("letter") + int(DayState.researched))],
+		["절제",str(DayState.trait_total("promise"))]
 	]
 	for stat in stats:
 		var column := VBoxContainer.new()
@@ -166,7 +190,9 @@ func _life_scene() -> Control:
 	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	frame.add_child(backdrop)
 	var portrait := TextureRect.new()
-	portrait.texture = PROTAGONIST
+	var age: int = preview_age if DayState.place == "avatar" else DayState.age
+	var personal := GameService.portrait_for(age)
+	portrait.texture = personal if personal != null else _default_portrait(age)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = MOUSE_FILTER_IGNORE
@@ -198,9 +224,33 @@ func _life_scene() -> Control:
 	caption.add_theme_constant_override("separation",0)
 	caption.mouse_filter = MOUSE_FILTER_IGNORE
 	caption.add_child(_label(str(PLACE_NAMES[DayState.place]),14,INK))
-	caption.add_child(_label(str(STORY_TITLES[DayState.place]),28,INK))
+	var title := _scene_title()
+	caption.add_child(_label(title,28,INK))
 	frame.add_child(caption)
 	return frame
+
+func _default_portrait(age: int) -> Texture2D:
+	var path := ""
+	if age <= 4:
+		path = "res://assets/age-%02d.webp" % age
+	elif age < 10:
+		path = "res://assets/age-07.webp"
+	elif age < 15:
+		path = "res://assets/age-13.webp"
+	elif age >= 25:
+		path = "res://assets/age-28.webp"
+	if not path.is_empty() and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return ADULT if age >= 20 else PROTAGONIST
+
+func _scene_title() -> String:
+	if DayState.place in ["avatar","gear"]:
+		return str(STORY_TITLES[DayState.place])
+	if DayState.age in DayState.ORACLE_AGES:
+		return "%s세의 신탁" % DayState.age
+	if DayState.age not in [17,18,19,20]:
+		return "푸른 문의 예언" if DayState.age == 0 else "%s세, 오늘의 기억" % DayState.age
+	return str(SCHOOL_TITLES[DayState.age]) if DayState.place == "school" else str(STORY_TITLES[DayState.place])
 
 func _render() -> void:
 	for container in [section,dock]:
@@ -213,7 +263,7 @@ func _render() -> void:
 	identity.size_flags_horizontal = SIZE_EXPAND_FILL
 	identity.add_theme_constant_override("separation",0)
 	identity.add_child(_label("타로 인생기",14,MUTED))
-	identity.add_child(_label("17세 · 오늘",26))
+	identity.add_child(_label("%s세 · 생애 기록" % DayState.age,26))
 	heading.add_child(identity)
 	music_button = _button("음악 끄기" if music.playing else "음악 켜기",_toggle_music)
 	music_button.flat = true
@@ -223,7 +273,7 @@ func _render() -> void:
 
 	section.add_child(_stat_row())
 	section.add_child(_life_scene())
-	for destination in [["school","학교"],["archive","자료관"],["room","내 방"]]:
+	for destination in [["school","학교"],["archive","자료관"],["room","내 방"],["gear","유품"],["avatar","내 초상"]]:
 		var id := str(destination[0])
 		var tab := _button(str(destination[1]),_select_location.bind(id))
 		tab.toggle_mode = true
@@ -234,11 +284,118 @@ func _render() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation",12)
 	section.add_child(content)
-	match DayState.place:
-		"school": _school(content)
-		"archive": _archive(content)
-		_: _room(content)
-	section.add_child(_day_record())
+	if DayState.place == "avatar":
+		_avatar(content)
+	elif DayState.place == "gear":
+		_gear(content)
+	elif DayState.age in DayState.ORACLE_AGES:
+		_oracle(content)
+	elif DayState.age not in [17,18,19,20]:
+		_year_page(content)
+	else:
+		match DayState.place:
+			"school": _school(content)
+			"archive": _archive(content)
+			_: _room(content)
+		section.add_child(_day_record())
+
+func _avatar(content: VBoxContainer) -> void:
+	content.add_child(_label("내 얼굴로 사는 생애",20))
+	content.add_child(_label("본인이 사용을 허락한 사진만 골라 주세요. 아래 생성 버튼을 누르면 사진이 OpenAI에 한 번 전송됩니다.",16,MUTED))
+	var choose := _button("사진 고르기",_pick_photo)
+	choose.disabled = GameService.portrait_busy
+	content.add_child(choose)
+	if GameService.selected_photo != null:
+		var preview := TextureRect.new()
+		preview.texture=GameService.selected_photo
+		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		preview.custom_minimum_size=Vector2(84,84)
+		preview.size_flags_horizontal=SIZE_SHRINK_BEGIN
+		content.add_child(preview)
+	var create := _button("본인 사진으로 진행",GameService.create_portraits,true)
+	create.disabled = GameService.portrait_busy or GameService.selected_photo == null
+	content.add_child(create)
+	if not GameService.portrait_status.is_empty():
+		content.add_child(_label(GameService.portrait_status,16,TINT))
+	if GameService.portrait_sheet != null:
+		var picker := OptionButton.new()
+		picker.custom_minimum_size.y = _action_height()
+		for age in GameService.PORTRAIT_AGES:
+			picker.add_item("%s세 초상 미리 보기" % age,age)
+			if age == preview_age:
+				picker.select(picker.item_count-1)
+		picker.item_selected.connect(func(index: int) -> void:
+			preview_age=picker.get_item_id(index)
+			_render()
+		)
+		content.add_child(picker)
+		content.add_child(_button("기본 인물로 돌아가기",GameService.reset_portrait))
+	content.add_child(_button("생애로 돌아가기",_select_location.bind("school")))
+
+func _pick_photo() -> void:
+	photo_dialog.popup_centered(Vector2i(520,420))
+
+func _year_page(content: VBoxContainer) -> void:
+	if DayState.age == 0:
+		content.add_child(_label("“예순에, 네가 넘긴 푸른 문의 열쇠가 돌아온다.”",20))
+		content.add_child(_label("첫 생애가 여기서 시작된다. 다음 해부터 열 해마다 신탁이 찾아온다.",16,MUTED))
+		content.add_child(_button("본인 사진 사용하기",_select_location.bind("avatar")))
+	else:
+		var story := "가족의 목소리와 창가의 빛이 오늘의 기억이 됐다."
+		if DayState.age >= 5:
+			story = "학교가 끝난 뒤 골목에서 지윤을 만났다. 오늘 들은 이야기를 일기장에 남겼다."
+		if DayState.age >= 12:
+			story = "다른 사람의 선택을 지켜보며 내가 지키고 싶은 약속을 생각했다."
+		if DayState.age >= 22:
+			story = "푸른 문의 열쇠를 건넨 뒤에도 인연은 이어졌다. 오늘은 먼저 안부를 물었다."
+		content.add_child(_label(story,17,MUTED))
+	content.add_child(_button("%s세로 가기" % (DayState.age+1),_advance_memory,true))
+
+func _advance_memory() -> void:
+	if DayState.finish_prologue():
+		_render()
+
+func _oracle(content: VBoxContainer) -> void:
+	if DayState.place != "room":
+		content.add_child(_label("이번 해에는 신탁을 한 번 볼 수 있다.",18))
+		content.add_child(_button("내 방에서 신탁 보기",_select_location.bind("room"),true))
+		return
+	if DayState.topic == "":
+		content.add_child(_label("이번에 무엇을 물어볼까?",20))
+		var labels := {"growth":"성장운 · 배움과 변화","bonds":"인연운 · 가족과 친구" if DayState.age<20 else "인연운 · 관계와 연애",
+			"wealth":"재물운 · 자원과 기회","change":"전환운 · 달라지는 길"}
+		for topic in ["growth","bonds","wealth","change"]:
+			content.add_child(_button(labels[topic],_choose_topic.bind(topic)))
+		return
+	content.add_child(_label(DayState.TOPICS[DayState.topic],20))
+	_card_row(content)
+	var previous: Dictionary = DayState.prior_reading()
+	if not previous.is_empty():
+		content.add_child(_label("지난 %s세 · %s" % [int(previous.age),previous.note],15,MUTED))
+	if not DayState.resolved:
+		content.add_child(_button("이번 신탁 읽기",_read_oracle,true))
+		return
+	content.add_child(_label(DayState.note,17))
+	content.add_child(_label(GameService.note_status if not GameService.note_status.is_empty() else DayState.note_source,14,MUTED))
+	if DayState.age == DayState.LAST_AGE:
+		content.add_child(_label("네 번의 신탁을 모두 읽었다.",17,TINT))
+		content.add_child(_button("새 생애 시작",_restart,true))
+	else:
+		var advance := _button("%s세로 가기" % (DayState.age+1),_next_year,true)
+		advance.disabled=GameService.note_busy
+		content.add_child(advance)
+
+func _choose_topic(topic: String) -> void:
+	if DayState.select_topic(topic):
+		selected_card=-1
+		_render()
+
+func _read_oracle() -> void:
+	if DayState.reveal_oracle():
+		if not OS.has_environment("TAROT_TEST"):
+			GameService.request_note()
+		_render()
 
 func _day_record() -> VBoxContainer:
 	var record := VBoxContainer.new()
@@ -248,7 +405,7 @@ func _day_record() -> VBoxContainer:
 	var entries := [
 		["지윤의 부탁 듣기","완료" if spoke_to_jiyun or DayState.choice!="" else "남음"],
 		["계약서 대조하기","완료" if DayState.researched else ("건너뜀" if DayState.resolved else "선택")],
-		["첫 신탁 펼치기","완료" if DayState.resolved else "남음"]
+		["신탁 펼치기","완료" if DayState.resolved else "남음"]
 	]
 	for entry in entries:
 		var row := HBoxContainer.new()
@@ -264,7 +421,10 @@ func _day_record() -> VBoxContainer:
 
 func _school(content: VBoxContainer) -> void:
 	content.add_child(_label("방과 후, 지윤이 남아 있다",20))
-	content.add_child(_label("집주인이 내일 방을 비우라고 했다며, 접은 편지를 내민다.",17,MUTED))
+	content.add_child(_label(str(SCHOOL_STORIES[DayState.age]),17,MUTED))
+	var walk := _button("픽셀 학교 둘러보기",_open_pixel_school)
+	walk.flat = true
+	content.add_child(walk)
 	if DayState.choice != "":
 		content.add_child(_label("지윤의 편지를 받았다." if DayState.choice == "letter" else "지윤과 함께 방을 찾기로 했다.",17,TINT))
 		if not DayState.researched and DayState.energy > 0 and not DayState.resolved:
@@ -290,6 +450,44 @@ func _archive(content: VBoxContainer) -> void:
 	var search := _button("계약서 대조하기 · 행동력 1점",_research,true)
 	search.disabled = DayState.researched or DayState.resolved or DayState.energy < 1
 	content.add_child(search)
+	if DayState.age < 20:
+		var practice := _button("체력 단련 · 행동력 2점",_train)
+		practice.disabled = DayState.resolved or DayState.trained or DayState.capacity >= 6 or DayState.energy < 2
+		content.add_child(practice)
+		content.add_child(_label("단련 완료 · 내년 최대 행동력 +1" if DayState.trained else "단련하면 다음 해 최대 행동력이 1 늘어요.",15,MUTED))
+
+func _gear(content: VBoxContainer) -> void:
+	content.add_child(_label("옷 · 기워 붙인 외투",21))
+	var image := TextureRect.new()
+	image.texture = COAT
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.custom_minimum_size = Vector2(72,72)
+	image.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	content.add_child(image)
+	content.add_child(_label("착용하면 매년 신탁에서 카드 두 장을 한 번 바꿀 수 있다.",17,MUTED))
+	if not DayState.coat_unlocked:
+		content.add_child(_label("처음 실패하거나 20세 후일담을 보면 얻을 수 있어요.",16,TINT))
+		return
+	var wear := _button("외투 벗기" if DayState.coat_worn else "외투 장착",_toggle_coat,true)
+	wear.disabled = not DayState.can_equip()
+	content.add_child(wear)
+	if wear.disabled:
+		content.add_child(_label("장착 변경은 새 생애의 첫 행동 전에 할 수 있어요.",15,MUTED))
+
+func _card_row(content: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	for index in range(3):
+		var card := _button(DayState.ARCANA[DayState.hand[index]],_select_card.bind(index))
+		card.custom_minimum_size.y = maxf(card.custom_minimum_size.y,64.0)
+		card.disabled = not DayState.can_swap()
+		card.toggle_mode = true
+		card.set_pressed_no_signal(selected_card == index)
+		row.add_child(card)
+	content.add_child(row)
+	var hint: String = "두 장을 골라 한 번 교환할 수 있어요." if DayState.can_swap() else "올해의 교환을 사용했어요." if DayState.swapped else "카드를 뽑힌 순서대로 읽어요."
+	content.add_child(_label(hint,15,MUTED))
 
 func _room(content: VBoxContainer) -> void:
 	if DayState.choice == "":
@@ -297,17 +495,32 @@ func _room(content: VBoxContainer) -> void:
 		content.add_child(_button("학교에서 지윤 만나기",_select_location.bind("school"),true))
 		return
 	if not DayState.resolved:
-		var hint := "종이 위에 불빛이 오래 남는다." if DayState.researched else "문틈이 어둡다. 바깥이 잘 보이지 않는다."
-		content.add_child(_label(hint,16,MUTED))
-		content.add_child(_button("신탁을 펼친다",_reveal,true))
+		if DayState.age == 19 and DayState.route == "":
+			content.add_child(_label("푸른 문의 열쇠를 누구에게 건넬까?",20))
+			content.add_child(_button("지윤에게 건네기 · 나는 방을 떠난다",_offer_key.bind("jiyun")))
+			content.add_child(_button("집주인에게 맡기기 · 나는 방에 남는다",_offer_key.bind("owner")))
+			return
+		var recap := "계약서에서 확인한 내용을 오늘의 기록에 남긴다." if DayState.researched else "오늘 지윤과 나눈 이야기를 기록한다."
+		content.add_child(_label(recap,16,MUTED))
+		content.add_child(_button("올해의 기록 남기기",_reveal,true))
 		return
+	if DayState.age == 20:
+		content.add_child(_label("빈방에 남은 온기" if DayState.route == "jiyun" else "다른 주소로 보낸 사진",22,TINT))
+		content.add_child(_label("지윤이 그 방에서 옛 사진을 찾아 건넨다. 이제 친구가 그곳에서 자기 생활을 이어 간다." if DayState.route == "jiyun" else "나는 그 방에 남았다. 지윤의 새 주소를 적어, 이삿짐에서 나온 사진을 부친다.",17))
+		content.add_child(_label("발견한 후일담 %s/2" % DayState.endings.size(),15,MUTED))
+		content.add_child(_button("21세 시작",_next_year,true))
+		return
+	if DayState.age == 19:
+		content.add_child(_label("지윤이 방을 얻었고, 나는 푸른 문을 나섰다." if DayState.route == "jiyun" else "나는 이 방에 남았다. 지윤은 새 방을 찾으러 떠났다.",17))
 	if DayState.success and DayState.choice == "letter" and DayState.researched:
 		content.add_child(_label("편지의 주소와 계약서가 일치한다. 지윤에게 하루 더 머물 방을 찾아 줬다.",17))
 	elif DayState.success:
 		content.add_child(_label("지윤에게 잠시 머물 곳을 구했다. 해가 지기 전 함께 짐을 옮긴다.",17))
 	else:
 		content.add_child(_label("오늘은 방을 구하지 못했다. 지윤과 내일 함께 문을 두드리기로 했다.",17))
-	content.add_child(_button("다른 선택으로 다시 시작",_restart,true))
+	if DayState.coat_unlocked and not DayState.success:
+		content.add_child(_label("유품함에 기워 붙인 외투가 들어왔다.",15,TINT))
+	content.add_child(_button("%s세 시작" % (DayState.age+1),_next_year,true))
 
 func _select_location(location: String) -> void:
 	DayState.select_location(location)
@@ -321,6 +534,9 @@ func _toggle_music() -> void:
 		music.play()
 	music_button.text = "음악 끄기" if music.playing else "음악 켜기"
 
+func _open_pixel_school() -> void:
+	get_tree().change_scene_to_file("res://scenes/pixel_yard.tscn")
+
 func _choose(action: String) -> void:
 	if DayState.choose(action):
 		_render()
@@ -329,21 +545,53 @@ func _research() -> void:
 	if DayState.look_up_contract():
 		_render()
 
+func _train() -> void:
+	if DayState.train():
+		_render()
+
+func _offer_key(recipient: String) -> void:
+	if DayState.offer_key(recipient):
+		_render()
+
+func _toggle_coat() -> void:
+	if DayState.toggle_coat():
+		_render()
+
+func _select_card(index: int) -> void:
+	if not DayState.can_swap():
+		return
+	if selected_card == index:
+		selected_card = -1
+	elif selected_card < 0:
+		selected_card = index
+	elif DayState.swap_cards(selected_card,index):
+		selected_card = -1
+	_render()
+
+func _next_year() -> void:
+	if DayState.advance_year():
+		spoke_to_jiyun = false
+		selected_card = -1
+		_render()
+
 func _reveal() -> void:
 	if DayState.reveal():
 		_render()
 
 func _restart() -> void:
 	spoke_to_jiyun = false
+	selected_card = -1
 	DayState.new_life()
 	_render()
 
 func _open_jiyun() -> void:
+	var lines: Array[String] = ["있잖아. 집주인이 내일까지 방을 비우래.","주소를 적어 왔어. 잠깐 같이 찾아봐 줄래?"]
+	match DayState.age:
+		18: lines = ["작년에 들은 주소 기억해?","계약 마감 날짜를 오늘은 꼭 확인하고 싶어."]
+		19: lines = ["푸른 문의 열쇠가 네게 있다는 건 알아.","누구에게 맡기든, 오늘 안에 말해 줘."]
+		20: lines = ["짐을 정리하다가 옛 사진을 찾았어.","우리, 그날 푸른 문 앞에서 많이 망설였지."]
 	overlay.show()
-	dialogue.open_dialogue("지윤",[
-		"있잖아. 집주인이 내일까지 방을 비우래.",
-		"주소를 적어 왔어. 잠깐 같이 찾아봐 줄래?"
-	],JIYUN)
+	dialogue.open_dialogue("지윤",lines,JIYUN)
 	dialogue.get_node("Panel/Next").grab_focus()
 
 func _build_dialogue() -> void:
