@@ -3,6 +3,7 @@ extends Node
 signal changed
 
 const API := "http://127.0.0.1:4190/api/"
+const PORTRAIT_PREFS := "user://tarot_portrait_setup.cfg"
 const PORTRAIT_PATH := "user://tarot_personal_atlas.png"
 const PORTRAIT_AGES := [0,1,2,3,4,5,10,15,20,25,30,35]
 const SHEET_COLUMNS := 4
@@ -13,6 +14,7 @@ var selected_photo: ImageTexture
 var portrait_status := ""
 var _photo_bytes := PackedByteArray()
 var portrait_busy := false
+var portrait_setup_done := false
 var _portrait_request: HTTPRequest
 
 func _ready() -> void:
@@ -21,13 +23,34 @@ func _ready() -> void:
 	_portrait_request.body_size_limit = 8*1024*1024
 	add_child(_portrait_request)
 	_portrait_request.request_completed.connect(_finish_portrait)
+	if DayState.judge_demo:
+		portrait_setup_done = true
+		return
+	if OS.has_environment("TAROT_TEST"):
+		return
+	var profile := ConfigFile.new()
+	if profile.load(PORTRAIT_PREFS) == OK:
+		portrait_setup_done = bool(profile.get_value("portrait","complete",false))
 	if FileAccess.file_exists(PORTRAIT_PATH):
 		var saved := Image.load_from_file(PORTRAIT_PATH)
 		if _valid_sheet(saved):
 			portrait_sheet=ImageTexture.create_from_image(saved)
+			complete_portrait_setup()
+
+func complete_portrait_setup() -> void:
+	if portrait_setup_done:
+		return
+	portrait_setup_done = true
+	_photo_bytes.clear()
+	selected_photo = null
+	if not OS.has_environment("TAROT_TEST"):
+		var profile := ConfigFile.new()
+		profile.set_value("portrait","complete",true)
+		if profile.save(PORTRAIT_PREFS) != OK:
+			push_warning("Could not remember portrait setup.")
 
 func select_photo(path: String) -> void:
-	if portrait_busy:
+	if portrait_busy or portrait_setup_done:
 		return
 	var file := FileAccess.open(path,FileAccess.READ)
 	if file == null or file.get_length()>4*1024*1024 or path.get_extension().to_lower() not in ["png","jpg","jpeg"]:
@@ -52,7 +75,7 @@ func _reject_photo() -> void:
 	changed.emit()
 
 func create_portraits() -> void:
-	if portrait_busy or _photo_bytes.is_empty():
+	if portrait_busy or portrait_setup_done or _photo_bytes.is_empty():
 		return
 	portrait_busy=true
 	portrait_status="0~5세와 그 이후의 나이별 초상을 만드는 중입니다."
@@ -81,8 +104,7 @@ func _finish_portrait(result: int, status: int, _headers: PackedStringArray, bod
 		changed.emit()
 		return
 	portrait_sheet=ImageTexture.create_from_image(image)
-	_photo_bytes.clear()
-	selected_photo=null
+	complete_portrait_setup()
 	portrait_status="완료 · 초상은 0~5세까지 매년, 이후 5세마다 바뀝니다."
 	changed.emit()
 

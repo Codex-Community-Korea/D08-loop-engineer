@@ -1,12 +1,15 @@
 extends Button
 
 const GOLD := Color("#cba674")
-const SHADOW := Color("#15121e")
+const SHADOW := Color("#24221f")
 const DECK_PATH := "res://assets/tarot/deck.webp"
 const CARD_SIZE := Vector2i(240,360)
-const BACK_INDEX := 24
+const BACK_INDEX := 22
 static var _deck: Texture2D
 static var _art: Dictionary = {}
+
+static func number(index: int) -> String:
+	return ["0","I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX","XXI"][index]
 
 static func artwork(index: int) -> Texture2D:
 	var slot := BACK_INDEX if index < 0 else index
@@ -22,20 +25,21 @@ static func artwork(index: int) -> Texture2D:
 
 func configure(index: int, caption: String, selected: bool) -> void:
 	custom_minimum_size.y = 166.0
+	set_meta("touch_height",166.0)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggle_mode = true
 	set_pressed_no_signal(selected)
 	tooltip_text = caption
 	accessibility_name = caption
 	var border := StyleBoxFlat.new()
-	border.bg_color = SHADOW.lerp(Color("#49304d"),0.38)
-	border.border_color = GOLD.darkened(0.32)
+	border.bg_color = SHADOW
+	border.border_color = Color("#453d34")
 	border.set_border_width_all(1)
 	border.set_corner_radius_all(7)
 	for style in ["normal","disabled"]:
 		add_theme_stylebox_override(style,border)
 	var lit := border.duplicate() as StyleBoxFlat
-	lit.bg_color = Color("#3b2d3e")
+	lit.bg_color = Color("#342e26")
 	lit.border_color = GOLD
 	for style in ["hover","pressed"]:
 		add_theme_stylebox_override(style,lit)
@@ -54,14 +58,9 @@ func configure(index: int, caption: String, selected: bool) -> void:
 	emblem.custom_minimum_size = Vector2(0,134)
 	face.add_child(emblem)
 	var label := Label.new()
-	label.text = caption
+	label.text = "%s  %s" % [number(index),caption]
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color",Color("#f4dfb9"))
 	label.add_theme_font_size_override("font_size",15)
 	face.add_child(label)
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2(5,5),size-Vector2(10,10)),Color(GOLD,0.36),false,1.0)
-	for corner in [Vector2(8,8),Vector2(size.x-8,8),Vector2(8,size.y-8),size-Vector2(8,8)]:
-		draw_circle(corner,1.4,GOLD)

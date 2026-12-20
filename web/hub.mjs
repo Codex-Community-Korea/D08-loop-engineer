@@ -1,7 +1,7 @@
 import Events from './vendor/lifeRestart/src/modules/event.js';
 import Achievements from './vendor/lifeRestart/src/modules/achievement.js';
 import {checkCondition} from './vendor/lifeRestart/src/functions/condition.js';
-import {draw, imprint, read, names, traits, need, odds, omen} from './deck.mjs';
+import {draw, restoreHands, imprint, read, names, traits, need, odds, omen} from './deck.mjs';
 import {equipment, slots, difficulties} from './relics.mjs';
 import {people, encounterByAction, discoverFromAction} from './people.mjs';
 import {activities, places, repay, train, startingEnergy, maxEnergy, freshDay, nextCapacity, restoreDay, canSpend, spendEnergy} from './dailies.mjs';
@@ -27,6 +27,8 @@ state.actions ??= [0, 0, 0];
 const tabs = ['room', 'people', 'equipment', 'achievements'];
 const currentTab = () => Math.max(0, tabs.indexOf(location.hash.slice(1)));
 let l = state.life, tab=currentTab(), selected=null;
+[l.raw, l.original, l.hand] = restoreHands(l.raw, l.original, l.hand);
+if (!names[state.target]) state.target = 18;
 l.energyCapacity ??= startingEnergy;
 l.day = restoreDay(l);
 if(l.phase==='mini'&&l.puzzle&&!l.puzzle.status) l.puzzle=newPuzzle(l.puzzle.id);
@@ -101,7 +103,7 @@ function roomScene() {
     <p>“예순에 열쇠가 네 손으로 돌아온다.”</p></div>
   </section><p class="scene-event">${story()}</p>
   <div class="room-links"><div class="scene-contacts" aria-label="최근 만난 인연">${contacts}</div>
-  ${btn('tab2', `장착 유품 <small>${wornCount}/${slots.length}</small>`, 'loadout-link')}</div>`;
+  ${btn('tab2', `장착 아이템 <small>${wornCount}/${slots.length}</small>`, 'loadout-link')}</div>`;
 }
 function neighborhoodMap(energy) {
   const selected=l.place??'school';
@@ -235,7 +237,7 @@ function room(){
   if(l.phase==='cards') {
     const swapping = canSwap();
     return `<h1>올해의 신탁</h1><p>${l.age===19?price():story()}</p>
-    <article><small>${swapping ? '장착 효과 · 두 장을 골라 한 번 교환할 수 있어요.' : l.swapped ? '올해의 교환을 사용했어요.' : '카드는 뽑힌 순서로 읽어요. 교환은 유품을 장착하면 열려요.'}</small></article>
+    <article><small>${swapping ? '장착 효과 · 두 장을 골라 한 번 교환할 수 있어요.' : l.swapped ? '올해의 교환을 사용했어요.' : '카드는 뽑힌 순서로 읽어요. 교환은 아이템을 장착하면 열려요.'}</small></article>
     ${worn(3)?'<small>별의 나침반 · '+names[state.target]+' 보장</small>':''}`+
     row(l.hand.map((id,i)=>{
       const label = `${['시작','갈림길','위기'][i]}<b>${['✧','☽','☀'][id%3]}</b>${names[id]}<small>${i?'필요 '+traits[need(id)]:'자유'}<br>${i===2?'지불':'획득 '+traits[id%3]}</small>`;
@@ -290,16 +292,16 @@ function collection(gear){
     (gearDifficulty==='all'||String(item.difficulty)===gearDifficulty));
   const equipped=equipment[state.slots[wardrobeSlot]];
   const empty=gear&&statusFilter==='owned'
-    ? `<article class="collection-empty"><p>이 부위의 보유 유품이 없어요.</p>${btn('tab3','업적에서 유품 찾기')}</article>`
-    : '<article class="collection-empty"><p>선택한 조건에 맞는 유품이 없어요.</p></article>';
-  return `<h1>${gear?'유품함':'업적 도감'} <small>${(gear?state.owned:state.unlocked).length} / ${equipment.length}</small></h1>
-    ${gear ? wardrobeSlots()+`<div class="wardrobe-current"><strong>${slots[wardrobeSlot]} · ${equipped?.name ?? '장착한 유품 없음'}</strong>
+    ? `<article class="collection-empty"><p>이 부위의 보유 아이템이 없어요.</p>${btn('tab3','업적에서 아이템 찾기')}</article>`
+    : '<article class="collection-empty"><p>선택한 조건에 맞는 아이템이 없어요.</p></article>';
+  return `<h1>${gear?'아이템함':'업적 도감'} <small>${(gear?state.owned:state.unlocked).length} / ${equipment.length}</small></h1>
+    ${gear ? wardrobeSlots()+`<div class="wardrobe-current"><strong>${slots[wardrobeSlot]} · ${equipped?.name ?? '장착한 아이템 없음'}</strong>
       <small>${editable?'새 생애의 첫 행동 전에 장착할 수 있어요.':'장착 변경은 다음 생애 첫 행동 전까지 기다려 주세요.'}</small></div>`
-      : '<p>달성한 업적에서 유품을 수령하세요.</p>'}
+      : '<p>달성한 업적에서 아이템을 수령하세요.</p>'}
     <div class="collection-filters ${gear?'':'relic-filters'}">
-      ${gear?'':`<select data-filter="slot" aria-label="유품 부위">${collectionOptions([['all','모든 부위'],...slots.map((slot,index)=>[index,slot])],gearSlot)}</select>`}
-      <select data-filter="${gear?'wardrobeStatus':'status'}" aria-label="유품 획득 상태">${collectionOptions([['all','전체 유품'],['owned','보유 유품'],['ready','수령 가능'],['locked','미달성']],statusFilter)}</select>
-      <select data-filter="gearDifficulty" aria-label="유품 난이도">${collectionOptions(difficultyOptions,gearDifficulty)}</select>
+      ${gear?'':`<select data-filter="slot" aria-label="아이템 부위">${collectionOptions([['all','모든 부위'],...slots.map((slot,index)=>[index,slot])],gearSlot)}</select>`}
+      <select data-filter="${gear?'wardrobeStatus':'status'}" aria-label="아이템 획득 상태">${collectionOptions([['all','전체 아이템'],['owned','보유 아이템'],['ready','수령 가능'],['locked','미달성']],statusFilter)}</select>
+      <select data-filter="gearDifficulty" aria-label="아이템 난이도">${collectionOptions(difficultyOptions,gearDifficulty)}</select>
     </div>`+
     (filtered.length?'':empty)+
     filtered.map(({id:i,name,goal,effect,slot,icon,difficulty})=>{
@@ -324,8 +326,8 @@ function render(){
   const stats = traits.map((trait,index) => `<span><small>${trait}</small><strong>${l.stats[index]}</strong></span>`).join('');
   game.innerHTML=(tab===0&&!l.phase.startsWith('mini')?`<div class="trait-grid" aria-label="기질">${stats}<span><small>인연</small><strong>${state.met.length}/${people.length}</strong></span></div>`:'')+
     (tab===0?room():tab===1?peopleBook():collection(tab===2))+
-    '<nav aria-label="게임 메뉴">'+['내 방','인연','유품함','업적'].map((name, index) =>
-      `<button data-action="tab${index}" ${tab === index ? 'class="on" aria-current="page"' : ''}>${name}${index===3&&pending?'<span class="nav-unread" aria-label="수령할 유품 있음"></span>':''}</button>`
+    '<nav aria-label="게임 메뉴">'+['내 방','인연','아이템함','업적'].map((name, index) =>
+      `<button data-action="tab${index}" ${tab === index ? 'class="on" aria-current="page"' : ''}>${name}${index===3&&pending?'<span class="nav-unread" aria-label="수령할 아이템 있음"></span>':''}</button>`
     ).join('')+'</nav>';
 }
 function restoreTab() {

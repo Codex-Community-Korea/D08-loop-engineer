@@ -1,4 +1,4 @@
-﻿export const names = '바보 마법사 여사제 여황제 황제 교황 연인 전차 힘 은둔자 운명 정의 매달린이 죽음 절제 악마 탑 별 달 태양 심판 세계 문 실'.split(' ');
+﻿export const names = '바보 마법사 여사제 여황제 황제 교황 연인 전차 힘 은둔자 운명 정의 매달린이 죽음 절제 악마 탑 별 달 태양 심판 세계'.split(' ');
 export const traits = ['관찰','절제','용기'];
 export const need = id => (id + Math.floor(id / 3)) % 3;
 
@@ -7,8 +7,24 @@ export function draw() {
   return Array.from({length: 3}, () => pool.splice(Math.floor(Math.random()*pool.length), 1)[0]);
 }
 
+const inDeck = card => Number.isInteger(card) && card >= 0 && card < names.length;
+
+export function restoreHands(...hands) {
+  const occupied = new Set(hands.flatMap(hand => (hand ?? []).filter(inDeck)));
+  const replacement = new Map();
+  return hands.map(hand => hand?.map(card => {
+    if (inDeck(card)) return card;
+    if (!replacement.has(card)) {
+      const next = names.findIndex((_, index) => !occupied.has(index));
+      occupied.add(next);
+      replacement.set(card, next);
+    }
+    return replacement.get(card);
+  }));
+}
+
 export function imprint(cards, target) {
-  return target == null || cards.includes(target) ? [...cards] : [...cards.slice(0,2),target];
+  return !inDeck(target) || cards.includes(target) ? [...cards] : [...cards.slice(0,2),target];
 }
 
 export function read([a,b,c], courage, brooch, support = {}) {

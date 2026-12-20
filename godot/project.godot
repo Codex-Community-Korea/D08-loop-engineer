@@ -2,13 +2,14 @@ config_version=5
 
 [application]
 config/name="타로 인생기 · 지윤의 편지"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/tarot_day.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [autoload]
 DayState="*res://scripts/session.gd"
 GameService="*res://scripts/game_service.gd"
+RankCloud="*res://scripts/rank_cloud.gd"
 
 [display]
 window/size/viewport_width=540

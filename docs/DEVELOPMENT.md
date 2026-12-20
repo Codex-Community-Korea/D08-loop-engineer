@@ -32,7 +32,7 @@ Android 앱은 Gradle 빌드 때 `web/`의 파일을 APK에 복사하고 WebView
 | 파일 | 역할 |
 | --- | --- |
 | `web/hub.mjs` | 4년판 화면, 일상, 업적, 장착 및 저장 |
-| `web/deck.mjs` | 24장 추첨, 카드 교체 및 판정 |
+| `web/deck.mjs` | 22장 추첨, 카드 교체 및 판정 |
 | `web/app.mjs`, `web/story.mjs` | 기존 압축 생애 화면 및 시나리오 |
 
 ## 검증

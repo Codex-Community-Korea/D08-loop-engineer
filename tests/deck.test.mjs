@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {imprint,read,draw,odds,omen} from '../web/deck.mjs';
+import {imprint,read,draw,odds,omen,names,restoreHands} from '../web/deck.mjs';
 import {equipment} from '../web/relics.mjs';
 import {activities,places,freshDay,restoreDay,spendEnergy,train,nextCapacity} from '../web/dailies.mjs';
 import {people,discoverFromAction} from '../web/people.mjs';
@@ -11,13 +11,26 @@ test('나침반은 원본을 보존하고 지정한 카드가 없을 때만 교�
   const hand=draw();
   assert.equal(new Set(hand).size,3);
   const original=[...hand];
-  for(let i=0;i<24;i++){
+  for(let i=0;i<names.length;i++){
     const result=imprint(hand,i);
     assert.equal(new Set(result).size,3);
     assert.ok(result.includes(i));
     if(hand.includes(i)) assert.deepEqual(result,original);
   }
   assert.deepEqual(hand,original);
+});
+
+test('이전 덱의 문과 실을 같은 생애의 배열에서 일관되게 교체한다',()=>{
+  assert.equal(names.length,22);
+  assert.ok(!names.includes('문') && !names.includes('실'));
+  const [raw,original,hand]=restoreHands([22,4,23],[22,4,18],[23,4,22]);
+  assert.equal(raw[0],original[0]);
+  assert.equal(raw[0],hand[2]);
+  assert.equal(raw[2],hand[0]);
+  assert.equal(raw[1],4);
+  assert.equal(new Set(raw).size,3);
+  assert.ok(raw.every(card=>card>=0&&card<22));
+  assert.deepEqual(imprint(raw,22),raw);
 });
 
 test('용기 보완과 약속의 브로치는 각 조건에서만 발동한다',()=>{
