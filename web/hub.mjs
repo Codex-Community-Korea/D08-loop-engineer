@@ -2,11 +2,13 @@ import Events from './vendor/lifeRestart/src/modules/event.js';
 import Achievements from './vendor/lifeRestart/src/modules/achievement.js';
 import {checkCondition} from './vendor/lifeRestart/src/functions/condition.js';
 import {draw, imprint, read, names, traits, need, odds, omen} from './deck.mjs';
-import {equipment, slots} from './relics.mjs';
-import {people, encounterByAction} from './people.mjs';
+import {equipment, slots, difficulties} from './relics.mjs';
+import {people, encounterByAction, discoverFromAction} from './people.mjs';
+import {activities, repay, train, startingEnergy, maxEnergy, freshDay, nextCapacity, restoreDay, canSpend, spendEnergy} from './dailies.mjs';
+import {minigames, marks, newPuzzle, answerPuzzle} from './minigames.mjs';
 
 const key = 'tarot-room-v1';
-const fresh = () => ({age:17, stats:[0,0,0], log:[], phase:'home', raw:draw()});
+const fresh = () => ({age:17, stats:[0,0,0], log:[], phase:'home', raw:draw(), day:freshDay()});
 function readSave() {
   try {
     return JSON.parse(localStorage.getItem(key));
@@ -24,7 +26,10 @@ state.actions ??= [0, 0, 0];
 const tabs = ['room', 'people', 'equipment', 'achievements'];
 const currentTab = () => Math.max(0, tabs.indexOf(location.hash.slice(1)));
 let l = state.life, tab=currentTab(), selected=null;
-let gearSlot = 'all', gearStatus = 'all', personId = null;
+l.energyCapacity ??= startingEnergy;
+l.day = restoreDay(l);
+let gearSlot = 'all', gearStatus = 'all', gearDifficulty = 'all';
+let personId = null, peopleFilter = 'met', peopleDifficulty = 'all';
 const worn = i => state.slots.includes(i);
 const active = kind => state.slots.map(id => equipment[id]).find(item => item?.kind === kind && item.age === l.age);
 const meet = id => { if (!state.met.includes(id)) state.met.push(id); };
@@ -65,7 +70,6 @@ function story() {
 const btn=(action,label,cls='')=>`<button data-action="${action}" class="${cls}">${label}</button>`;
 const row=content=>`<div class="row">${content}</div>`;
 const price=()=>l.who===1?'지윤이 방을 얻고 나는 오늘 떠난다.':'내 방을 지키고 지윤은 다른 곳을 찾는다.';
-const actions=['편지 읽기','약속 지키기','문 두드리기'];
 const judge=cards=>read(cards,l.stats[2],worn(5), {middle:active('middle')?.trait, ward:active('ward')?.trait});
 const chance = cards => odds(judge(cards), active('risk')?.trait === cards[0]%3);
 const signal = cards => omen(chance(cards) + (l.sign - 0.5) * 0.5);
@@ -76,8 +80,12 @@ function canSwap() {
 }
 const verdict=r=>r.ok?'위기 통과 · 남은 기질 '+(r.left.map(i=>traits[i]).join(', ')||'없음'):'위기 실패 · 짐 보관료 발생';
 function portrait(person) {
-  return `<span aria-hidden="true" class="portrait" style="--portrait:${person.color}">${person.mark}</span>`;
+  return `<span aria-hidden="true" class="portrait" style="--portrait:${person.color}"><img alt="" loading="lazy" src="./assets/portraits/${person.portrait}"></span>`;
 }
+function difficultyBadge(level) {
+  return `<span class="difficulty difficulty-${level}">${difficulties[level]}</span>`;
+}
+const difficultyOptions = [['all','모든 난이도'],...difficulties.map((label,index)=>[index,label])];
 function roomScene() {
   const contacts = state.met.slice(-4).map(id => {
     const person = people.find(entry => entry.id === id);
@@ -96,7 +104,79 @@ function roomScene() {
     <p>“예순에 열쇠가 네 손으로 돌아온다.”</p>
   </section><p class="scene-event">${story()}</p>`;
 }
+const canEditEquipment = () => l.age === 17 && l.phase === 'home' && l.day.actions.length === 0;
+const allDailyActions = [...activities, train, repay, ...minigames];
+const dailyActions = () => [
+  ...activities,
+  ...(l.age<20 && l.energyCapacity<maxEnergy ? [train] : []),
+  ...(l.debt || l.day.actions.includes(repay.id) ? [repay] : [])
+];
+function dailyGains(action) {
+  const gains = [...action.gains];
+  if (action.id === repay.id) {
+    if (worn(4)) gains.push(1);
+    const recovery = active('recovery');
+    if (recovery) gains.push(recovery.trait);
+  } else {
+    const bonus = active('daily')?.trait;
+    if (gains.includes(bonus)) gains.push(bonus);
+  }
+  return gains;
+}
+function gainsSummary(gains) {
+  return traits.flatMap((trait,index) => {
+    const amount = gains.filter(value => value === index).length;
+    return amount ? [`${trait} +${amount}`] : [];
+  }).join(' · ');
+}
+function summarizeDay() {
+  l.daily=l.day.actions.map(id=>allDailyActions.find(item=>item.id===id).name).join(' · ');
+}
+function miniChoices() {
+  return minigames.map(item => {
+    const done=l.day.actions.includes(item.id);
+    return `<button type="button" class="mini-option" data-action="mini-start${item.id}" ${canSpend(l.day,item)?'':'disabled'}>
+      <b aria-hidden="true">${item.icon}</b><span><strong>${item.name}</strong><small>${traits[item.trait]} 수련</small></span><small>${done?'완료':'−2'}</small></button>`;
+  }).join('');
+}
+function puzzleScreen() {
+  const puzzle=l.puzzle;
+  const specification=minigames.find(item=>item.id===puzzle.id);
+  const memory=puzzle.id===11;
+  if(memory&&puzzle.step==='memorize') return `<h1>${specification.name}</h1><p>왼쪽부터 세 기호를 기억하세요.</p>
+    <div class="puzzle-marks">${puzzle.solution.map(index=>`<span>${marks[index]}</span>`).join('')}</div>${btn('mini-hide','기호 가리기','go')}`;
+  const prompt=memory?'기억한 기호를 순서대로 고르세요.':`합이 ${puzzle.target}인 추 두 개를 고르세요.`;
+  const labels=memory?marks:puzzle.options;
+  const current=puzzle.choices.map(index=>labels[index]).join(' · ');
+  return `<h1>${specification.name}</h1><p>${prompt}</p><article aria-live="polite">${current||'아직 고르지 않았어요.'}</article>
+    <div class="puzzle-marks">${labels.map((label,index)=>`<button data-action="mini-input${index}" ${!memory&&puzzle.choices.includes(index)?'disabled':''}>${label}</button>`).join('')}</div>`;
+}
+function dailyScreen() {
+  const day = l.day;
+  const picked = day.actions.length > 0;
+  const meter = Array.from({length:l.energyCapacity}, (_, i) =>
+    `<span class="${i < day.remaining ? 'filled' : ''}"></span>`).join('');
+  const grid = dailyActions().map(action => {
+    const done = day.actions.includes(action.id);
+    const available = canSpend(day, action);
+    return `<button type="button" class="daily ${done?'daily-done':''}" data-action="day${action.id}" ${available?'':'disabled'}>
+      <span class="daily-cost">${done?'완료':`−${action.cost}`}</span><b aria-hidden="true">${action.icon}</b>
+      <strong>${action.name}</strong><small>${action.id===train.id?'다음 해 최대치 +1':gainsSummary(dailyGains(action))}</small>
+    </button>`;
+  }).join('');
+  return `<section class="daily-panel" aria-label="올해의 일상">
+    <div class="daily-heading"><h1>올해의 일상</h1><div class="energy" role="meter" aria-label="행동력" aria-valuemin="0" aria-valuemax="${l.energyCapacity}" aria-valuenow="${day.remaining}">
+    <small>행동력 <strong>${day.remaining}/${l.energyCapacity}</strong></small><span class="energy-pips" aria-hidden="true">${meter}</span></div></div>
+    ${worn(2)||active('hint')?.trait===need(l.raw[2])?'<small>위기 조건 · '+traits[need(l.raw[2])]+'</small>':''}
+    <div class="daily-grid">${grid}</div>
+    <div class="mini-grid" aria-label="미니게임">${miniChoices()}</div>
+    <p class="daily-feedback" role="status">${day.notes.at(-1) ?? '행동을 고른 뒤 올해의 신탁을 읽을 수 있어요.'}</p>
+    <button class="go oracle-cta" data-action="prepare-oracle" ${picked?'':'disabled'}>✦ 올해의 신탁
+    ${picked && day.remaining ? `<small>남은 행동력 ${day.remaining}점은 소멸해요</small>` : ''}</button>
+  </section>`;
+}
 function room(){
+  if(l.phase==='mini') return puzzleScreen();
   if(l.phase==='result') return `<h1>${l.age===20?'네 해의 기록':'올해의 기록'}</h1>`+
     (l.age===20?l.log:l.log.slice(-1)).map(x=>`<article>${x}</article>`).join('')+
     btn('next',l.age===20?'새 인생 준비':'다음 해로','go');
@@ -115,52 +195,58 @@ function room(){
   const intro=roomScene();
   if(l.phase==='ready') return intro+`<article>${l.daily}</article>`+
     (l.age===19?btn('friend','지윤에게 · 나는 방을 떠난다','go')+btn('owner','집주인에게 · 지윤은 다른 방을 찾는다')+ '<small>상대를 고르면 신탁이 열려요.</small>':btn('open','✦ 올해의 신탁 펼치기','go'));
-  return intro+'<div class="daily-heading"><h1>올해의 일상</h1><small>행동 1 / 1</small></div>'+
-    (worn(2)||active('hint')?.trait===need(l.raw[2])?'<small>위기 조건 · '+traits[need(l.raw[2])]+'</small>':'')+
-    '<div class="daily-grid">'+actions.map((a,i)=>btn('day'+i,`<b>${['✉','☾','⚿'][i]}</b>${a}<small>${traits[i]} +${active('daily')?.trait===i ? 2 : 1}</small>`,'daily')).join('')+'</div>'+
-    (l.debt?btn('day3','보관료 갚기 · 절제 +'+(worn(4)?2:1)):'');
+  return intro+dailyScreen();
 }
 const game=document.querySelector('#game');
 function peopleBook() {
   const discovered = people.filter(person => state.met.includes(person.id));
   const profile = discovered.find(person => person.id === personId);
   if (profile) return `<h1>${profile.name}</h1><article class="person-profile">
-    ${portrait(profile)}<small>${profile.role}</small><p>${profile.note}</p>
+    ${portrait(profile)}${difficultyBadge(profile.difficulty)}<small>${profile.role}</small><p>${profile.note}</p>
     </article>${btn('people-list','인연 도감으로')}`;
-  return `<h1>인연 도감 <small>${discovered.length} / ${people.length}</small></h1><div class="people-grid">`+
-    people.map(person => state.met.includes(person.id)
-      ? btn('person-'+person.id,`${portrait(person)}<strong>${person.name}</strong><small>${person.role}</small>`,'person-tile')
-      : '<article class="person-tile undiscovered"><span class="portrait" aria-hidden="true">?</span><small>아직 만나지 못한 인연</small></article>'
+  const visiblePeople = (peopleFilter==='met'?discovered:people).filter(person =>
+    peopleDifficulty==='all'||String(person.difficulty)===peopleDifficulty);
+  return `<h1>인연 도감 <small>${discovered.length} / ${people.length}</small></h1>
+    <div class="collection-filters">
+    <select data-filter="people" aria-label="인연 보기">${collectionOptions([['met','만난 인연'],['all','전체 인연']],peopleFilter)}</select>
+    <select data-filter="peopleDifficulty" aria-label="인연 난이도">${collectionOptions(difficultyOptions,peopleDifficulty)}</select></div>
+    ${visiblePeople.length?'':'<article>이 조건에 맞는 인연이 없어요.</article>'}<div class="people-grid">`+
+    visiblePeople.map(person => state.met.includes(person.id)
+      ? btn('person-'+person.id,`${portrait(person)}<strong>${person.name}</strong><small>${person.role}</small>${difficultyBadge(person.difficulty)}`,'person-tile')
+      : `<article class="person-tile undiscovered"><span class="portrait" aria-hidden="true">?</span>${difficultyBadge(person.difficulty)}<small>아직 만나지 못한 인연</small></article>`
     ).join('')+'</div>';
 }
 function collectionOptions(options, current) {
   return options.map(([value,label]) => `<option value="${value}" ${String(value)===current ? 'selected' : ''}>${label}</option>`).join('');
 }
 function collection(gear){
-  const editable=l.age===17&&l.phase==='home';
+  const editable=canEditEquipment();
   const status = item => state.owned.includes(item.id) ? 'owned' : state.unlocked.includes(item.id) ? 'ready' : 'locked';
   const filtered = equipment.filter(item =>
-    (gearSlot==='all' || String(item.slot)===gearSlot) && (gearStatus==='all' || status(item)===gearStatus));
+    (gearSlot==='all' || String(item.slot)===gearSlot) && (gearStatus==='all' || status(item)===gearStatus) &&
+    (gearDifficulty==='all'||String(item.difficulty)===gearDifficulty));
   return `<h1>${gear?'유품함':'업적 도감'} <small>${(gear?state.owned:state.unlocked).length} / ${equipment.length}</small></h1>
     <p>${gear?'첫 일상 전에 부위별로 하나씩 장착할 수 있어요.':'달성한 업적에서 유품을 수령하세요.'}</p>
-    <div class="collection-filters">
+    <div class="collection-filters relic-filters">
       <select data-filter="slot" aria-label="유품 부위">${collectionOptions([['all','모든 부위'],...slots.map((slot,index)=>[index,slot])],gearSlot)}</select>
       <select data-filter="status" aria-label="유품 획득 상태">${collectionOptions([['all','모든 상태'],['owned','보유'],['ready','수령 가능'],['locked','미달성']],gearStatus)}</select>
+      <select data-filter="gearDifficulty" aria-label="유품 난이도">${collectionOptions(difficultyOptions,gearDifficulty)}</select>
     </div>`+
     (filtered.length?'':'<article>이 조건에 맞는 유품이 없어요.</article>')+
-    filtered.map(({id:i,name,goal,effect,slot,icon})=>{
+    filtered.map(({id:i,name,goal,effect,slot,icon,difficulty})=>{
       const owned=state.owned.includes(i);
       let control=owned?'수령 완료':state.unlocked.includes(i)?btn('take'+i,'수령'):'미달성';
       if(gear) control=!owned?'업적에서 획득':editable?btn('wear'+i,worn(i)?'장착 해제':'장착'):worn(i)?'착용 중':'보유';
       if(gear&&i===3&&worn(i)&&editable) control+='<select data-target="card" aria-label="나침반 카드">'+names.map((n,j)=>`<option value="${j}" ${j===state.target?'selected':''}>${n}</option>`).join('')+'</select>';
       return `<article class="gear">
         <img class="${i>=6?'pixel':''}" src="./assets/${icon}" alt="" width="64" height="64" loading="lazy">
-        <div><strong>${slots[slot]} · ${name}</strong>
+        <div>${difficultyBadge(difficulty)} <strong>${slots[slot]} · ${name}</strong>
         <p>${gear?effect:goal}</p><small>${control}</small></div>
       </article>`;
     }).join('');
 }
 function render(){
+  l.energyCapacity ??= startingEnergy;
   l.roll ??= Math.random();
   l.sign ??= Math.random();
   localStorage.setItem(key,JSON.stringify(state));
@@ -190,37 +276,68 @@ window.tarotAndroidBack = () => {
   return true;
 };
 function daily(i){
-  const t=i===3?1:i;
-  const amount=1 + Number(i===3 ? worn(4) : active('daily')?.trait===i);
-  if (i<3) state.actions[i]++;
-  l.stats[t]+=amount;
-  l.daily=(actions[i]||'보관료 갚기')+' · '+traits[t]+' +'+amount;
-  if(i===3) l.debt=false;
-  if(i===3 && active('recovery')) {
-    const {trait} = active('recovery');
-    l.stats[trait]++;
-    l.daily+=' · '+traits[trait]+' +1';
-  }
+  if(l.phase !== 'home') return;
+  const action = dailyActions().find(item => item.id === i);
+  if(!action || !spendEnergy(l.day,action)) return;
+  const gains = dailyGains(action);
+  if(i!==repay.id) {
+    for(const trait of new Set(action.gains)) state.actions[trait]++;
+  } else l.debt=false;
+  for(const trait of gains) l.stats[trait]++;
+  let note = action.note;
   const encounter=encounterByAction[l.age+':'+i];
-  if(encounter) {
+  if(encounter && !state.met.includes(encounter[0])) {
     meet(encounter[0]);
-    l.daily+=' · '+encounter[1];
+    note=encounter[1];
+  } else {
+    const person=discoverFromAction(i,state.met,state.years,state.endings.length);
+    if(person) {
+      meet(person.id);
+      note+=' '+person.meeting;
+    }
   }
   if(l.age===17&&i===0) meet('jiyun');
-  if(i===0&&worn(1)) l.daily+=' · 다음 인연 '+(['집주인','지윤과 집주인','지윤','생애 마무리'][l.age-17]);
-  l.mail=i===0&&l.previous===0;
-  l.previous=i;
-  if(l.age===17) l.letter=i===0;
-  if(l.age===18) l.promise=i===1;
+  if(i===0&&worn(1)) note+=' 다음 인연 · '+(['집주인','지윤과 집주인','지윤','생애 마무리'][l.age-17]);
+  if(i===0&&l.previous===0) l.mail=true;
+  if(l.age===17&&i===0) l.letter=true;
+  if(l.age===18&&i===1) l.promise=true;
+  const reward=gainsSummary(gains);
+  l.day.notes.push(reward ? note+' '+reward : note);
+  summarizeDay();
+}
+function startMini(id) {
+  if(l.phase!=='home') return;
+  const specification=minigames.find(item=>item.id===id);
+  if(!specification||!spendEnergy(l.day,specification)) return;
+  l.puzzle=newPuzzle(id);
+  l.phase='mini';
+}
+function chooseMini(index) {
+  if(l.phase!=='mini') return;
+  const result=answerPuzzle(l.puzzle,index);
+  if(result===null) return;
+  const specification=minigames.find(item=>item.id===l.puzzle.id);
+  const reward=result?3:1;
+  l.stats[specification.trait]+=reward;
+  state.actions[specification.trait]++;
+  l.day.notes.push(`${specification.name} ${result?'성공':'연습 완료'} · ${traits[specification.trait]} +${reward}`);
+  summarizeDay();
+  delete l.puzzle;
+  l.phase='home';
+}
+function prepareOracle() {
+  if(l.phase!=='home'||!l.day.actions.length) return;
   l.original=imprint(l.raw,worn(3)?state.target:null);
   l.hand=[...l.original];
-  l.phase='ready';
+  l.day.remaining=0;
+  l.phase=l.age===19?'ready':'cards';
 }
 function commit(){
   const reading=judge(l.hand);
   const success=l.roll < chance(l.hand);
   const r={...reading, ok:success};
   l.failed=!r.ok;
+  l.previous=l.day.actions.includes(0)?0:null;
   state.years++;
   if(!r.ok) l.debt=true;
   const growth=[l.hand[0]%3,...(r.ok?r.left:[])];
@@ -244,6 +361,9 @@ game.onchange=e=>{
   const field = e.target;
   if(field.dataset.filter==='slot') gearSlot=field.value;
   else if(field.dataset.filter==='status') gearStatus=field.value;
+  else if(field.dataset.filter==='gearDifficulty') gearDifficulty=field.value;
+  else if(field.dataset.filter==='people') peopleFilter=field.value;
+  else if(field.dataset.filter==='peopleDifficulty') peopleDifficulty=field.value;
   else if(field.dataset.target==='card') state.target=Number(field.value);
   else return;
   render();
@@ -268,6 +388,10 @@ game.onclick=e=>{
   }
   else if(a==='people-list') personId=null;
   else if(a.startsWith('day')) daily(i);
+  else if(a.startsWith('mini-start')) startMini(i);
+  else if(a==='mini-hide'&&l.phase==='mini') l.puzzle.step='answer';
+  else if(a.startsWith('mini-input')) chooseMini(i);
+  else if(a==='prepare-oracle') prepareOracle();
   else if(['friend','owner','open'].includes(a)){
     if(a!=='open') l.who=a==='friend'?1:2;
     l.phase='cards';
@@ -286,18 +410,21 @@ game.onclick=e=>{
       l.age++;
       l.raw=draw();
       l.phase='home';
+      l.energyCapacity=nextCapacity(l.energyCapacity,l.day);
+      l.day=freshDay(l.energyCapacity);
+      l.mail=false;
       l.swapped=false;
       l.roll=Math.random();
       l.sign=Math.random();
       discoverYear();
     }
   }else if(a.startsWith('take')&&state.unlocked.includes(i)&&!state.owned.includes(i)) state.owned.push(i);
-  else if(a.startsWith('wear')&&l.age===17&&l.phase==='home'&&state.owned.includes(i)) {
+  else if(a.startsWith('wear')&&canEditEquipment()&&state.owned.includes(i)) {
     state.slots[equipment[i].slot]=worn(i)?null:i;
   }
   unlock();
   render();
-  if(!/^(wear|take|card)/.test(a)) window.scrollTo(0,0);
+  if(!/^(wear|take|card|day)/.test(a)) window.scrollTo(0,0);
 };
 unlock();
 render();

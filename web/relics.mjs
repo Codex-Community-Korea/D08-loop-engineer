@@ -8,7 +8,8 @@ const original = [
   ['액땜 부적', '첫 신탁 실패', '수습 일상 보상이 두 배가 돼요.', 'FAIL=1'],
   ['약속의 브로치', '18세에 약속하고 지윤에게 열쇠 전달', '가운데 절제 조건을 자동으로 충족해요.', 'PROMISE=1&WHO=1']
 ].map(([name, goal, effect, condition], id) => ({
-  id, name, goal, effect, condition, slot: id >> 1, icon: `gear-${id}.webp`
+  id, name, goal, effect, condition, slot: id >> 1, icon: `gear-${id}.webp`,
+  effort:[2,5,4,42,1,7][id]
 }));
 
 const families = [
@@ -32,10 +33,16 @@ const additional = families.flatMap((family, familyIndex) =>
       goal: `${trait} 일상 누적 ${count}회 · 신탁 누적 ${familyIndex * 4 + year + 1}회`,
       effect: `${age}세에 ${family.text(trait)}`,
       condition: `ACT${traitIndex}>=${count}&YEARS>=${familyIndex * 4 + year + 1}`,
-      icon:`relics/${family.icon}.png`, slot:family.slot, kind:family.kind, age, trait:traitIndex
+      icon:`relics/optional/rltile-${familyIndex}-${year*3+traitIndex}.png`,
+      fallbackIcon:`relics/${family.icon}.png`, slot:family.slot, kind:family.kind, age, trait:traitIndex,
+      effort:familyIndex*4+year+1+count*2
     };
   }))
 ).slice(0, 94).map((item, index) => ({ ...item, id:index+original.length }));
 
-export const equipment = [...original, ...additional];
+const all = [...original, ...additional];
+const ranked = [...all].sort((a,b) => a.effort-b.effort || a.id-b.id);
+const grades = new Map(ranked.map(({id},index) => [id, index<50?0:index<80?1:2]));
+export const equipment = all.map(({effort,...item}) => ({...item, difficulty:grades.get(item.id)}));
 export const slots = ['옷', '장신구', '부적'];
+export const difficulties = ['쉬움', '보통', '어려움'];

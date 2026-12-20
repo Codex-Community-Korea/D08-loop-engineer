@@ -15,6 +15,8 @@ assets.set('/deck.mjs', ['deck.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/music.mjs', ['music.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/relics.mjs', ['relics.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/people.mjs', ['people.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/dailies.mjs', ['dailies.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/minigames.mjs', ['minigames.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/assets/room-theme.ogg', ['assets/room-theme.ogg', 'audio/ogg']);
 for (const file of ['modules/event','modules/achievement','functions/condition']) {
   const path = 'vendor/lifeRestart/src/' + file + '.js';
@@ -28,6 +30,16 @@ for (const name of ['tarot-room', 'room-character', ...Array.from({ length: 6 },
 for (const name of ['chest-armor','boots','ring','amulet','spell-book','spell-scroll','magic-staff','helmet']) {
   const path = 'assets/relics/' + name + '.png';
   assets.set('/' + path, [path, 'image/png']);
+}
+for (let number = 1; number <= 100; number++) {
+  const path = 'assets/portraits/' + String(number).padStart(2,'0') + '.png';
+  assets.set('/' + path, [path, 'image/png']);
+}
+for (let family = 0; family < 8; family++) {
+  for (let variant = 0; variant < 12; variant++) {
+    const path = `assets/relics/optional/rltile-${family}-${variant}.png`;
+    assets.set('/' + path, [path, 'image/png']);
+  }
 }
 const host = '127.0.0.1';
 const port = Number(process.env.PORT ?? 4173);

@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import {imprint,read,draw,odds,omen} from '../web/deck.mjs';
 import {equipment} from '../web/relics.mjs';
+import {activities,freshDay,restoreDay,spendEnergy,train,nextCapacity} from '../web/dailies.mjs';
+import {people,discoverFromAction} from '../web/people.mjs';
+import {newPuzzle,answerPuzzle} from '../web/minigames.mjs';
 
 test('나침반은 원본을 보존하고 지정한 카드가 없을 때만 교체한다',()=>{
   const hand=draw();
@@ -40,4 +43,63 @@ test('유품 100종은 저장 호환 ID와 서로 다른 이름을 사용한다'
   assert.equal(new Set(equipment.map(({name})=>name)).size,100);
   assert.equal(equipment[3].name,'전설 · 별의 나침반');
   assert.ok(equipment.slice(6).every(({age,trait,kind})=>age>=17&&age<=20&&trait>=0&&trait<=2&&kind));
+});
+
+test('행동력은 중복 선택과 비용 초과를 막고 구버전 신탁 진행을 복구한다',()=>{
+  const day=freshDay();
+  assert.equal(activities.length,9);
+  assert.ok(spendEnergy(day,activities[3]));
+  assert.equal(day.remaining,1);
+  assert.equal(spendEnergy(day,activities[4]),false);
+  assert.ok(spendEnergy(day,activities[0]));
+  assert.equal(day.remaining,0);
+  assert.equal(spendEnergy({...day, remaining:2},activities[0]),false);
+  assert.deepEqual(restoreDay({phase:'ready',previous:1,daily:'기록'}),{remaining:0,actions:[1],notes:['기록']});
+});
+
+test('체력 단련은 다음 해 행동력만 올리고 최대치는 6점이다',()=>{
+  const day=freshDay(5);
+  assert.ok(spendEnergy(day,train));
+  assert.equal(day.remaining,3);
+  assert.equal(nextCapacity(5,day),6);
+  assert.equal(nextCapacity(6,day),6);
+  assert.equal(nextCapacity(5,freshDay(5)),5);
+});
+
+test('인연 100명은 모두 고유하고 다시 방문할 때 새 인연을 만난다',()=>{
+  assert.equal(people.length,100);
+  for(const field of ['id','name','portrait']) assert.equal(new Set(people.map(person=>person[field])).size,100);
+  for(const activity of activities) {
+    const first=discoverFromAction(activity.id,[]);
+    assert.ok(first);
+    assert.notEqual(discoverFromAction(activity.id,[first.id]).id,first.id);
+    assert.equal(discoverFromAction(activity.id,people.map(person=>person.id)),undefined);
+  }
+});
+
+test('두 도감은 난이도 50/30/20이며 인연 발견에는 진행 조건이 있다',()=>{
+  const distribution=(rows)=>[0,1,2].map(level=>rows.filter(item=>item.difficulty===level).length);
+  assert.deepEqual(distribution(people),[50,30,20]);
+  assert.deepEqual(distribution(equipment),[50,30,20]);
+  const easy=people.filter(person=>person.difficulty===0).map(person=>person.id);
+  const regular=people.filter(person=>person.difficulty<2).map(person=>person.id);
+  assert.equal(discoverFromAction(0,easy,3,0),undefined);
+  assert.equal(discoverFromAction(0,easy,4,0).difficulty,1);
+  assert.equal(discoverFromAction(0,regular,12,0),undefined);
+  assert.equal(discoverFromAction(0,regular,12,1).difficulty,2);
+});
+
+test('카드 기억과 균형 저울은 저장된 문제로 판정한다',()=>{
+  const memory=newPuzzle(11,()=>0);
+  assert.equal(answerPuzzle(memory,memory.solution[0]),null);
+  assert.equal(memory.choices.length,0);
+  memory.step='answer';
+  assert.deepEqual(memory.solution.map(index=>answerPuzzle(memory,index)),[null,null,true]);
+  const scale=newPuzzle(12,()=>0);
+  const first=scale.options.findIndex((weight,index)=>
+    scale.options.some((second,other)=>other!==index&&weight+second===scale.target));
+  const second=scale.options.findIndex((weight,index)=>index!==first&&weight+scale.options[first]===scale.target);
+  assert.equal(answerPuzzle(scale,first),null);
+  assert.equal(answerPuzzle(scale,first),null);
+  assert.equal(answerPuzzle(scale,second),true);
 });

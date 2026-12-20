@@ -51,4 +51,6 @@ Android 앱은 Gradle 빌드 때 `web/`의 파일을 APK에 복사하고 WebView
 
 4년판 배경음은 에릭 사티의 〈짐노페디 1번〉을 Teknopazzo가 연주한 CC0 녹음입니다. 원본을 Ogg Vorbis로 변환해 `web/assets/room-theme.ogg`에 넣었습니다. 같은 경로의 Ogg 파일을 교체하면 새 곡을 사용할 수 있습니다. [녹음 출처 및 라이선스](https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg)
 
-추가 유품 아이콘은 SpritePilot의 CC0 RPG Items Pack 정지 프레임 8종을 사용합니다. 같은 종류의 유품은 형태를 공유하며 이름, 발동 나이와 능력으로 구분합니다. [아이콘 출처 및 라이선스](https://spritepilot.com/free-game-assets/items)
+추가 유품 아이콘은 RLTiles의 공개 도메인 장비에서 골랐습니다. 아이콘별 원본 파일명은 [출처 목록](../web/assets/relics/optional/ATTRIBUTION.md)에 있습니다. 초기 프로토타입에서 사용한 SpritePilot의 CC0 RPG Items Pack 정지 프레임도 에셋 폴더에 있습니다. [RLTiles](https://rltiles.sourceforge.net/) · [SpritePilot](https://spritepilot.com/free-game-assets/items)
+
+인연 도감의 픽셀 초상은 DiceBear Pixel Art(Florian Körner, CC0)로 만들고 PNG로 앱에 포함했습니다. [스타일과 라이선스](https://www.dicebear.com/styles/pixel-art/)
