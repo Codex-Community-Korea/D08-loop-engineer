@@ -11,14 +11,9 @@ const SHEET_ROWS := 3
 var portrait_sheet: ImageTexture
 var selected_photo: ImageTexture
 var portrait_status := ""
-var note_status := ""
 var _photo_bytes := PackedByteArray()
 var portrait_busy := false
-var note_busy := false
 var _portrait_request: HTTPRequest
-var _note_request: HTTPRequest
-var _note_age := -1
-var _note_life := ""
 
 func _ready() -> void:
 	_portrait_request = HTTPRequest.new()
@@ -26,11 +21,6 @@ func _ready() -> void:
 	_portrait_request.body_size_limit = 8*1024*1024
 	add_child(_portrait_request)
 	_portrait_request.request_completed.connect(_finish_portrait)
-	_note_request = HTTPRequest.new()
-	_note_request.timeout = 12
-	_note_request.body_size_limit = 4096
-	add_child(_note_request)
-	_note_request.request_completed.connect(_finish_note)
 	if FileAccess.file_exists(PORTRAIT_PATH):
 		var saved := Image.load_from_file(PORTRAIT_PATH)
 		if _valid_sheet(saved):
@@ -121,37 +111,4 @@ func reset_portrait() -> void:
 	selected_photo=null
 	_photo_bytes.clear()
 	portrait_status="기본 인물로 돌아왔습니다."
-	changed.emit()
-
-func request_note() -> void:
-	if note_busy or not DayState.resolved or DayState.topic=="" or DayState.age not in DayState.ORACLE_AGES:
-		return
-	note_busy=true
-	note_status="기록을 읽는 중입니다."
-	_note_life=DayState.life_id
-	_note_age=DayState.age
-	var previous: Dictionary = DayState.prior_reading()
-	var continuity: Variant = null if previous.is_empty() else {
-		"age":previous.age,"cards":previous.cards,"note":previous.note
-	}
-	var cards: Array = DayState.hand.map(func(id: int) -> String: return DayState.ARCANA[id])
-	var data:=JSON.stringify({"age":DayState.age,"topic":DayState.topic,"cards":cards,
-		"route":DayState.route,"success":DayState.success,"previous":continuity})
-	var error:=_note_request.request(API+"oracle-note",["Content-Type: application/json"],HTTPClient.METHOD_POST,data)
-	if error!=OK:
-		note_busy=false
-		note_status="해설 서버에 연결하지 못했어요."
-	changed.emit()
-
-func _finish_note(result: int,status: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
-	note_busy=false
-	var response: Variant=JSON.parse_string(body.get_string_from_utf8())
-	if result!=HTTPRequest.RESULT_SUCCESS or status!=200 or not response is Dictionary:
-		note_status="해설 서버에 연결하지 못했어요. 신탁 기록은 그대로 남아 있어요."
-	elif DayState.life_id==_note_life:
-		if response.get("source")=="openai":
-			DayState.record_note(_note_age,str(response.get("note","")),"AI 해설")
-		note_status=""
-	else:
-		note_status=""
 	changed.emit()

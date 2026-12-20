@@ -21,6 +21,8 @@ ADB는 Android SDK Platform-Tools에 포함되어 있습니다. 장치가 여러
 
 Play Console의 대상 패키지는 `com.tarotlife.app`입니다. 업로드 키 파일이나 비밀번호를 Git에 추가하지 말고 팀의 안전한 키 저장소에 보관합니다.
 
+릴리스 빌드는 R8로 Android 네이티브 코드를 난독화하고, 사용하지 않는 코드와 Android 리소스를 줄입니다. 배포한 버전의 스택 트레이스를 복원할 수 있도록 해당 빌드의 `android/app/build/outputs/mapping/release/mapping.txt`를 보관합니다. WebView에 포함하는 JavaScript와 별도 Godot 프로젝트는 R8 적용 범위 밖입니다.
+
 Android 앱은 Gradle 빌드 때 `web/`의 파일을 APK에 복사하고 WebView의 로컬 HTTPS 주소에서 엽니다. 신규 설치는 4년판부터 시작합니다. 런처 아이콘은 Android 리소스에서 관리합니다. 웹, Android 및 각 게임 시연의 진행 기록은 별도의 저장 공간을 사용합니다.
 
 ## 웹
