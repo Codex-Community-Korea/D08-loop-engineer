@@ -1,7 +1,8 @@
 """Pack the editable card images and collection emblems for Godot. Requires Pillow."""
 
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
+from equipment_icons import equipment_icon
 
 
 ASSETS = Path(__file__).resolve().parent
@@ -45,16 +46,7 @@ def inventory_art():
             hue, shine, shadow = metals[(group + step) % len(metals)]
             padding = 9 + step
             trim = art.crop((padding,padding,256-padding,256-padding))
-            # Rank changes the setting and crop without flattening the object.
-            picture = ImageOps.fit(trim, (item_size-12,item_size-12), Image.Resampling.LANCZOS)
-            item = Image.new("RGB", (item_size,item_size), "#1b1419")
-            item.paste(picture, (6,6))
-            item_draw = ImageDraw.Draw(item)
-            item_draw.rounded_rectangle((1,1,94,94),6,outline=shadow,width=4)
-            item_draw.rounded_rectangle((3,3,92,92),5,outline=hue,width=2)
-            item_draw.rounded_rectangle((6,6,89,89),2,outline=shine)
-            for x,y in [(6,6),(89,6),(6,89),(89,89)]:
-                item_draw.rectangle((x-1,y-1,x+1,y+1),fill=shine)
+            item = equipment_icon(index)
             item.save(item_dir / f"{index:02d}.webp",quality=88,method=6)
             items.paste(item, (index % 10 * item_size, index // 10 * item_size))
 

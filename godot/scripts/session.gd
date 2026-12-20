@@ -1244,11 +1244,7 @@ func can_equip() -> bool:
 	return not life_ended
 
 func toggle_coat() -> bool:
-	if not coat_unlocked or not can_equip():
-		return false
-	coat_worn = not coat_worn
-	save_state()
-	return true
+	return toggle_relic(Catalog.COAT_ID)
 
 func can_swap() -> bool:
 	return place == "tarot" and coat_worn and not swapped and not resolved and is_oracle_age() and topic != "" and not oracle_choice_pending()
@@ -1509,17 +1505,23 @@ func _track_collection() -> void:
 		int(catalog_counts.get("owner_home",0)),int(catalog_counts.get("jiyun_home",0))
 	)
 
-func toggle_relic(id: int) -> bool:
-	if not can_equip() or id < 0 or id >= Catalog.GROUPS.size()*5:
+func gear_item_unlocked(id: int) -> bool:
+	if id < 0 or id >= Catalog.GROUPS.size()*5:
 		return false
+	if id == Catalog.COAT_ID:
+		return coat_unlocked
 	var entry := Catalog.item(id)
-	if int(catalog_counts.get(entry.metric,0)) < int(entry.target):
+	return int(catalog_counts.get(entry.metric,0)) >= int(entry.target)
+
+func toggle_relic(id: int) -> bool:
+	if not can_equip() or not gear_item_unlocked(id):
 		return false
 	var slot := Catalog.gear_slot(id)
 	if int(equipped_relics.get(slot,-1)) == id:
 		equipped_relics.erase(slot)
 	else:
 		equipped_relics[slot] = id
+	coat_worn = int(equipped_relics.get("upper",-1)) == Catalog.COAT_ID
 	save_state()
 	return true
 
@@ -1612,19 +1614,18 @@ func _load_state(value: Dictionary) -> void:
 		if card not in ARCANA:
 			catalog_cards.erase(card)
 	catalog_places = catalog.get("places",{})
+	_restore_state(value)
 	equipped_relics.clear()
 	var saved_equipment: Dictionary = catalog.get("equipment",{})
-	var old_display := int(catalog.get("display",-1))
-	if not catalog.has("equipment") and old_display >= 0 and old_display < Catalog.GROUPS.size()*5:
-		saved_equipment[Catalog.gear_slot(old_display)] = old_display
-	for slot in Catalog.GEAR_SLOTS:
-		var id := int(saved_equipment.get(slot,-1))
-		if id < 0 or id >= Catalog.GROUPS.size()*5 or Catalog.gear_slot(id) != slot:
-			continue
-		var entry := Catalog.item(id)
-		if int(catalog_counts.get(entry.metric,0)) >= int(entry.target):
-			equipped_relics[slot] = id
-	_restore_state(value)
+	var saved_ids := saved_equipment.values()
+	if not catalog.has("equipment"):
+		saved_ids.append(int(catalog.get("display",-1)))
+	for saved_id in saved_ids:
+		var id := int(saved_id)
+		if gear_item_unlocked(id):
+			equipped_relics[Catalog.gear_slot(id)] = id
+	if coat_worn:
+		equipped_relics["upper"] = Catalog.COAT_ID
 	_track_collection()
 
 func _restore_state(data: Dictionary) -> void:

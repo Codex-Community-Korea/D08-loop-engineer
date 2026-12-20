@@ -2,7 +2,20 @@ extends RefCounted
 
 const TIERS := ["쉬움","보통","어려움"]
 const TIER_COLORS := [Color("#b2c4b0"),Color("#d5aa70"),Color("#e5a4a8")]
-const GEAR_SLOTS := {"hand":"손","accessory":"장신구","carry":"휴대품"}
+const GEAR_SLOTS := {"upper":"상의","lower":"하의","head":"머리","neck":"목","hand":"손","wrist":"손목","waist":"허리","feet":"신발","bag":"가방","pocket":"소지품"}
+const COAT_ID := 10
+const GEAR_NAMES := [
+	["빨간 니트 조끼","기워 붙인 외투","청색 작업 재킷","줄무늬 교복 상의","황동 단추 셔츠","황토색 후드","겹깃 우비","검은 정장 상의","누빔 저고리","별자수 망토"],
+	["감색 반바지","체크 주름치마","앞주머니 작업복","발목 운동복","회색 통바지","멜빵바지","청색 청바지","검은 정장 바지","누빔 치마","별무늬 긴 치마"],
+	["빨간 야구모자","하늘색 비니","왕골 모자","차양 낚시모자","청록 베레모","고글 작업모","귀달이 모자","검은 중절모","꽃 장식 머리띠","별빛 관"],
+	["줄무늬 목도리","청색 넥타이","자주색 나비넥타이","자개 목걸이","삼각 스카프","황동 호루라기","초록 후드 끈","은빛 사원증 줄","달 펜던트","별자리 목걸이"],
+	["몽당 분필","나무 연필","작은 공구 망치","삼베 장갑","붉은 손전등","쇠가위","접이식 우산","편지칼","수리 드라이버","별무늬 지팡이"],
+	["두 겹 실팔찌","고무 손목밴드","은색 손목시계","파란 구슬 팔찌","붉은 스트랩 시계","황동 손목 자","꽃매듭 팔찌","청록 커프","유리 시계","별자리 팔찌"],
+	["가죽 허리띠","청색 천 허리띠","링 버클 벨트","작업용 공구 벨트","붉은 허리끈","이중 버클 허리띠","초록 허리 파우치","은색 정장 벨트","자수 허리띠","별문양 허리띠"],
+	["천 운동화","갈색 실내화","파란 고무장화","발목 등산화","은색 러닝화","갈색 작업화","땋은 샌들","검은 구두","꽃자수 고무신","별자수 부츠"],
+	["새 학기 책가방","천 보조가방","작업용 공구 가방","여행 배낭","갈색 서류 가방","초록 세로 가방","붉은 손가방","은색 여행가방","시장 장바구니","별무늬 보따리"],
+	["집 열쇠","통학 정기권","접은 지도","붉은 공책","비상 호루라기","둥근 나침반","도서관 회원증","주름진 편지","갓 받은 사원증","금빛 모래시계"],
+]
 
 # Metric, section title, unit, targets, achievement titles, and corresponding relic names.
 const GROUPS := [
@@ -100,15 +113,8 @@ static func item(id: int) -> Dictionary:
 	var row: Array = GROUPS[group]
 	return {
 		"id":id,"tier":tier(group),"metric":row[0],"target":row[3][step],
-		"unit":row[2],"achievement":row[4][step],"relic":row[5][step]
+		"unit":row[2],"achievement":row[4][step],"relic":GEAR_NAMES[id % GEAR_SLOTS.size()][id / GEAR_SLOTS.size()]
 	}
 
 static func gear_slot(id: int) -> String:
-	var relic: String = item(id).relic
-	for name in ["매듭","리본","펜던트","팔찌","브로치","단추","배지","신발끈","우산끈","무릎끈","안경"]:
-		if relic.contains(name):
-			return "accessory"
-	for name in ["분필","연필","자","집게","장갑","호루라기","초시계","줄칼","골무","펜촉","수리 도구"]:
-		if relic.ends_with(name):
-			return "hand"
-	return "carry"
+	return GEAR_SLOTS.keys()[id % GEAR_SLOTS.size()]

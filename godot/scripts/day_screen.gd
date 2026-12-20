@@ -31,7 +31,6 @@ const MAP_ART := preload("res://assets/neighborhood.webp")
 const ROOM_ART := preload("res://assets/room.webp")
 const PROTAGONIST := preload("res://assets/protagonist.webp")
 const ADULT := preload("res://assets/age-20.webp")
-const COAT := preload("res://assets/coat.webp")
 const StoryStage := preload("res://scripts/story_stage.gd")
 const Catalog := preload("res://scripts/collection_catalog.gd")
 const SchoolPaths := preload("res://scripts/school_paths.gd")
@@ -72,6 +71,7 @@ var journal_page := 0
 var collection_tier := 0
 var collection_group := 0
 var show_relics := true
+var gear_filter := 0
 var _plan := ""
 var _activity_result := ""
 var _show_prior_omen := false
@@ -1623,30 +1623,27 @@ func _loadout(content: VBoxContainer) -> void:
 	portrait.texture = personal if personal != null else _default_portrait(DayState.age)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = Vector2(94,182)
+	portrait.custom_minimum_size = Vector2(70,182)
 	rack.add_child(portrait)
 
 	var slots := GridContainer.new()
-	slots.columns = 2
+	slots.columns = 5
 	slots.size_flags_horizontal = SIZE_EXPAND_FILL
 	slots.add_theme_constant_override("h_separation",8)
 	slots.add_theme_constant_override("v_separation",8)
 	rack.add_child(slots)
-	var coat_status := "잠김"
-	if DayState.coat_unlocked:
-		coat_status = "기워 붙인 외투" if DayState.coat_worn else "미장착"
-	slots.add_child(_loadout_slot("옷",COAT,coat_status,DayState.coat_worn))
 	for slot in Catalog.GEAR_SLOTS:
 		var relic_id := int(DayState.equipped_relics.get(slot,-1))
 		var relic_art: Texture2D = Catalog.relic_art(relic_id) if relic_id >= 0 else null
 		var relic_status: String = Catalog.item(relic_id).relic if relic_id >= 0 else "비어 있음"
 		slots.add_child(_loadout_slot(Catalog.GEAR_SLOTS[slot],relic_art,relic_status,relic_id >= 0))
 	content.add_child(rack)
-	_coat(content)
 
 func _loadout_slot(caption: String, texture: Texture2D, status: String, active: bool) -> PanelContainer:
 	var slot := PanelContainer.new()
 	slot.size_flags_horizontal = SIZE_EXPAND_FILL
+	slot.tooltip_text = status
+	slot.accessibility_name = "%s · %s" % [caption,status]
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#29221e") if active else Color("#1e1b19")
 	style.border_color = TINT if active else Color("#514339")
@@ -1672,17 +1669,12 @@ func _loadout_slot(caption: String, texture: Texture2D, status: String, active: 
 	if not active:
 		item.modulate.a = 0.55
 	column.add_child(item)
-	var state := _label(status,14,INK if active else MUTED)
+	var state := _label("장착" if active else "비어 있음",12,INK if active else MUTED)
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(state)
 	return slot
 
 func _collection(content: VBoxContainer) -> void:
-	var unlocked := 0
-	for id in range(Catalog.GROUPS.size()*5):
-		var entry := Catalog.item(id)
-		if int(DayState.catalog_counts.get(entry.metric,0)) >= int(entry.target):
-			unlocked += 1
 	var total := Catalog.GROUPS.size()*5
 	var view_buttons := HBoxContainer.new()
 	view_buttons.add_theme_constant_override("separation",8)
@@ -1693,6 +1685,32 @@ func _collection(content: VBoxContainer) -> void:
 		,view == show_relics)
 		view_buttons.add_child(tab)
 	content.add_child(view_buttons)
+	if show_relics:
+		var slot_filter := OptionButton.new()
+		for title in Catalog.GEAR_SLOTS.values():
+			slot_filter.add_item(title)
+		slot_filter.select(gear_filter)
+		slot_filter.custom_minimum_size.y = _action_height()
+		slot_filter.accessibility_name = "장착 부위"
+		slot_filter.item_selected.connect(func(index: int) -> void:
+			gear_filter = index
+			_render()
+		)
+		content.add_child(slot_filter)
+		var part_size := Catalog.GEAR_SLOTS.size()
+		var acquired := 0
+		for id in range(gear_filter,total,part_size):
+			acquired += int(DayState.gear_item_unlocked(id))
+		content.add_child(_label("%d / %d 획득" % [acquired,total / part_size],16,MUTED))
+		for id in range(gear_filter,total,part_size):
+			_collection_entry(content,Catalog.item(id))
+		return
+
+	var unlocked := 0
+	for id in range(total):
+		var entry := Catalog.item(id)
+		if int(DayState.catalog_counts.get(entry.metric,0)) >= int(entry.target):
+			unlocked += 1
 
 	var filters := HBoxContainer.new()
 	filters.add_theme_constant_override("separation",8)
@@ -1724,7 +1742,7 @@ func _collection(content: VBoxContainer) -> void:
 	categories.size_flags_horizontal = SIZE_EXPAND_FILL
 	categories.accessibility_name = "업적 및 아이템 분류"
 	filters.add_child(categories)
-	content.add_child(_label("%d / %d %s" % [unlocked,total,"획득" if show_relics else "달성"],16,MUTED))
+	content.add_child(_label("%d / %d 달성" % [unlocked,total],16,MUTED))
 	for step in range(5):
 		if step > 0:
 			content.add_child(HSeparator.new())
@@ -1732,7 +1750,7 @@ func _collection(content: VBoxContainer) -> void:
 
 func _collection_entry(content: VBoxContainer, entry: Dictionary) -> void:
 	var current := int(DayState.catalog_counts.get(entry.metric,0))
-	var unlocked := current >= int(entry.target)
+	var unlocked: bool = DayState.gear_item_unlocked(entry.id) if show_relics else current >= int(entry.target)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	var details := VBoxContainer.new()
@@ -1743,7 +1761,10 @@ func _collection_entry(content: VBoxContainer, entry: Dictionary) -> void:
 	var name_text: String = entry.relic if show_relics else entry.achievement
 	details.add_child(_label(name_text,18))
 	var caption := "%d / %d%s" % [mini(current,int(entry.target)),entry.target,entry.unit]
-	details.add_child(_label(caption,14,MUTED))
+	if show_relics and entry.id == Catalog.COAT_ID:
+		details.add_child(_label("첫 실패 또는 20세 후일담 · 신탁에서 카드 교환 1회",14,MUTED))
+	else:
+		details.add_child(_label(caption,14,MUTED))
 	if not show_relics:
 		details.add_child(_label("보상 · %s" % entry.relic,15,MUTED))
 	else:
@@ -1771,16 +1792,6 @@ func _relic_icon(id: int, illustration: bool) -> TextureRect:
 func _equip_relic(id: int) -> void:
 	if DayState.toggle_relic(id):
 		_render()
-
-func _coat(content: VBoxContainer) -> void:
-	content.add_child(_label("기워 붙인 외투",19))
-	content.add_child(_label("장착하면 신탁마다 카드 두 장의 위치를 한 번 바꿀 수 있어요.",16,MUTED))
-	if not DayState.coat_unlocked:
-		content.add_child(_label("처음 실패하거나 20세 후일담을 보면 얻을 수 있어요.",16,TINT))
-		return
-	var wear := _button("외투 벗기" if DayState.coat_worn else "외투 장착",_toggle_coat,true)
-	wear.disabled = not DayState.can_equip()
-	content.add_child(wear)
 
 func _card_row(content: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
@@ -2190,10 +2201,6 @@ func _train() -> void:
 func _choose_career(recipient: String) -> void:
 	if DayState.choose_career(recipient):
 		_render_from_top()
-
-func _toggle_coat() -> void:
-	if DayState.toggle_coat():
-		_render()
 
 func _select_card(index: int) -> void:
 	if not DayState.can_swap():
