@@ -50,3 +50,5 @@ Android 앱은 Gradle 빌드 때 `web/`의 파일을 APK에 복사하고 WebView
 4년판은 lifeRestart v2.1.0의 사건·조건·업적 모듈을 사용합니다. 방 배경, 장비 이미지 6종, 런처 아이콘은 이 프로젝트에서 제작했습니다. [lifeRestart 원본](https://github.com/VickScarlet/lifeRestart/tree/v2.1.0) · [MIT 라이선스](../web/vendor/lifeRestart/LICENSE)
 
 4년판 배경음은 에릭 사티의 〈짐노페디 1번〉을 Teknopazzo가 연주한 CC0 녹음입니다. 원본을 Ogg Vorbis로 변환해 `web/assets/room-theme.ogg`에 넣었습니다. 같은 경로의 Ogg 파일을 교체하면 새 곡을 사용할 수 있습니다. [녹음 출처 및 라이선스](https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg)
+
+추가 유품 아이콘은 SpritePilot의 CC0 RPG Items Pack 정지 프레임 8종을 사용합니다. 같은 종류의 유품은 형태를 공유하며 이름, 발동 나이와 능력으로 구분합니다. [아이콘 출처 및 라이선스](https://spritepilot.com/free-game-assets/items)

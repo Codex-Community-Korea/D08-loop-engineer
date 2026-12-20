@@ -24,3 +24,46 @@
 .arc b,.daily b {display:block;color:var(--gold);font-size:1.6rem;margin:8px}
 .hub .arc.on {transform:translateY(-7px);outline:2px solid var(--gold)}
 .hub .arc small {margin-top:8px}
+.hub .masthead,.hub #game {width:min(94%,500px)}
+.trait-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.trait-grid > span {display:grid;place-items:center;min-height:53px;border:1px solid #414357;border-radius:10px;background:#202332}
+.trait-grid small {font-size:.7rem}
+.trait-grid strong {font-size:1.05rem}
+.hub .sky {
+  position:relative;isolation:isolate;overflow:hidden;height:clamp(260px,48svh,416px);border-radius:13px;
+  border:1px solid #514a59;background:#222338 url("./assets/tarot-room.webp") center / cover;
+}
+.sky::before {content:"";position:absolute;inset:0;z-index:-1;background:url("./assets/room-character.webp") center bottom -28px / auto 104% no-repeat}
+.sky::after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#111522ed,transparent 30%,transparent 83%,#111522a8)}
+.sky p {position:absolute;bottom:12px;left:12px;right:12px;text-shadow:0 1px 6px black;font-family:Batang,serif;text-align:center}
+.scene-age {position:absolute;top:12px;left:12px;color:var(--gold);font-size:1.35rem;font-weight:800;text-shadow:0 2px 6px #0b0a10}
+.scene-age span {font-size:.78rem;color:var(--paper)}
+.scene-contacts,.scene-slots {position:absolute;top:53px;display:grid;align-items:start;gap:5px}
+.scene-contacts {left:8px;grid-template-columns:repeat(2,44px)}
+.scene-slots {right:8px;width:min(30%,126px)}
+.hub .contact {display:grid;justify-items:center;gap:2px;width:100%;min-height:52px;background:#191927cc;border-color:#77707a;padding:3px 1px}
+.contact small {font-size:.58rem;color:var(--paper);line-height:1.1}
+.portrait {display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--portrait,#31364c);color:#fff4db;font-weight:800;box-shadow:inset 0 0 0 1px #ffefbb55}
+.hub .slot-chip {display:flex;align-items:center;text-align:left;gap:4px;min-height:44px;padding:4px 5px;background:#191927e6;border-color:#706377;font-size:.69rem}
+.slot-chip img,.slot-chip > span:first-child:not(:last-child) {flex:0 0 21px;text-align:center;color:var(--gold)}
+.slot-chip span:last-child {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hub .scene-event {padding:9px 4px;color:#e4dbdf;font-size:.84rem}
+.daily-heading {display:flex;justify-content:space-between;align-items:center;border-top:1px solid #454051;padding:9px 2px}
+.hub .daily-heading h1 {margin:0;font:700 1.02rem system-ui,sans-serif}
+.daily-heading small {color:var(--gold)}
+.daily-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.hub .daily {font-size:.84rem;background:#252639;padding:8px 4px}
+.daily b {margin:2px 0}
+.hub nav {background:#101522f5;padding:8px 0;z-index:4}
+.hub nav button {border:1px solid #394057;background:#1c2333}
+.hub nav button.on {border-color:#bb9359;background:#352e36}
+.hub nav b {display:block;font-size:1.15rem;color:var(--gold);line-height:1.1}
+.hub h1 small {display:inline-block;color:var(--gold);vertical-align:middle}
+.people-grid,.collection-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.hub .person-tile,.hub .person-profile {display:grid;justify-items:center;text-align:center;gap:6px;padding:14px 6px;margin:0}
+.person-tile .portrait,.person-profile .portrait {width:52px;height:52px;font-size:1.4rem}
+.hub .person-tile.undiscovered {border-style:dashed;background:#1d2230}
+.hub .person-profile {margin-bottom:12px}
+.gear img.pixel {image-rendering:pixelated;padding:10px}
+.hub .arc.locked {padding:12px 5px;font-size:.92rem;border-color:#8d808a}
+.hub .omen {border-color:#6f646f;background:#2c2838}

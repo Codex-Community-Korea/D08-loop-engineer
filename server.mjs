@@ -13,15 +13,21 @@ assets.set('/hub.css', ['hub.css', 'text/css; charset=utf-8']);
 assets.set('/hub.mjs', ['hub.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/deck.mjs', ['deck.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/music.mjs', ['music.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/relics.mjs', ['relics.mjs', 'text/javascript; charset=utf-8']);
+assets.set('/people.mjs', ['people.mjs', 'text/javascript; charset=utf-8']);
 assets.set('/assets/room-theme.ogg', ['assets/room-theme.ogg', 'audio/ogg']);
 for (const file of ['modules/event','modules/achievement','functions/condition']) {
   const path = 'vendor/lifeRestart/src/' + file + '.js';
   assets.set('/' + path, [path, 'text/javascript; charset=utf-8']);
 }
 assets.set('/vendor/lifeRestart/LICENSE', ['vendor/lifeRestart/LICENSE','text/plain; charset=utf-8']);
-for (const name of ['tarot-room', ...Array.from({ length: 6 }, (_, i) => 'gear-' + i)]) {
+for (const name of ['tarot-room', 'room-character', ...Array.from({ length: 6 }, (_, i) => 'gear-' + i)]) {
   const path = 'assets/' + name + '.webp';
   assets.set('/' + path, [path, 'image/webp']);
+}
+for (const name of ['chest-armor','boots','ring','amulet','spell-book','spell-scroll','magic-staff','helmet']) {
+  const path = 'assets/relics/' + name + '.png';
+  assets.set('/' + path, [path, 'image/png']);
 }
 const host = '127.0.0.1';
 const port = Number(process.env.PORT ?? 4173);

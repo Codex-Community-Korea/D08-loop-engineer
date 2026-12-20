@@ -11,12 +11,24 @@ export function imprint(cards, target) {
   return target == null || cards.includes(target) ? [...cards] : [...cards.slice(0,2),target];
 }
 
-export function read([a,b,c], courage, brooch) {
+export function read([a,b,c], courage, brooch, support = {}) {
   const bag = [a%3];
-  const assisted = brooch && need(b) === 1 && a%3 !== 1;
+  const assisted = a%3 !== need(b) && ((brooch && need(b) === 1) || support.middle === need(b));
   if (a%3 === need(b) || assisted) bag.push(b%3);
   const index = bag.indexOf(need(c));
-  const rescue = index < 0 && need(c) === 2 && courage >= 2;
+  const ward = index < 0 && support.ward === need(c);
+  const rescue = index < 0 && need(c) === 2 && courage >= 2 && !ward;
   if (index >= 0) bag.splice(index,1);
-  return {ok:index >= 0 || rescue, rescue, assisted, left:bag};
+  return {ok:index >= 0 || rescue || ward, rescue, ward, assisted, left:bag};
+}
+
+export function odds(reading, boost = false) {
+  return (reading.ok ? 0.76 : 0.31) + (boost ? 0.12 : 0);
+}
+
+export function omen(chance) {
+  if (chance >= 0.78) return '카드 사이로 따뜻한 기운이 돈다.';
+  if (chance >= 0.6) return '촛불이 잔잔하다. 한 줄기 빛이 보인다.';
+  if (chance >= 0.4) return '촛불이 흔들린다. 흐름을 가늠하기 어렵다.';
+  return '방 안이 서늘하다. 느낌이 썩 좋지 않다.';
 }
